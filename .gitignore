@@ -5,6 +5,8 @@
 
 # Build output and logs
 /target/
+/dist/
+/staging/
 /clippy_output.txt
 
 # Local agent state

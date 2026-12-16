@@ -12,10 +12,12 @@ use std::rc::Rc;
 use nsh_core::keymap::When;
 use nsh_core::prelude::*;
 
+use crate::ui::palette::space;
 use crate::ui::state::{AppView, app, scan_status};
+use crate::ui::update::{self, UpdatePhase};
 use crate::ui::widgets::{
     RAIL_GAP, RAIL_PAD, caption, drop_sheet, entering, ground, icon_ghost_button, icons,
-    move_rail_marker, rail_button, rail_marker, status_strip, theme_dissolve,
+    move_rail_marker, quiet_button, rail_button, rail_marker, status_strip, theme_dissolve,
 };
 use crate::ui::{actions, compare, history, results, settings, shell, toast};
 use crate::ui_helpers::counted;
@@ -270,19 +272,49 @@ fn status_bar() -> impl IntoElement {
                 app().with(|s| s.status.clone())
             }
         }))
-        .child(caption(|| {
-            let state = app();
-            // Nothing scanned and nothing running: the counters would only
-            // report "0 file(s) scanned", which is not information.
-            if !state.with(|s| s.scanning || s.has_scanned) {
-                return String::new();
+        .child(
+            view()
+                .flex_row()
+                .items_center()
+                .gap(px(space::MD))
+                .child(update_indicator())
+                .child(caption(|| {
+                    let state = app();
+                    // Nothing scanned and nothing running: the counters would
+                    // only report "0 file(s) scanned", which is not information.
+                    if !state.with(|s| s.scanning || s.has_scanned) {
+                        return String::new();
+                    }
+                    let files = state.with(|s| s.files_scanned);
+                    let bytes = state.with(|s| s.bytes_scanned);
+                    format!(
+                        "{} scanned · {}",
+                        counted(files as u64, "file", "files"),
+                        util::human_bytes(bytes)
+                    )
+                })),
+        )
+}
+
+/// A quiet status-bar reminder while an update is offered or ready.
+fn update_indicator() -> impl IntoElement {
+    dynamic(|| {
+        let phase = update::state().with(|u| u.phase.clone());
+        match phase {
+            UpdatePhase::Available { version } => quiet_button(
+                format!("Update {version} available"),
+                actions::open_update_settings,
+            ),
+            UpdatePhase::Downloading { version } => {
+                view().child(caption(format!("Downloading update {version}…")))
             }
-            let files = state.with(|s| s.files_scanned);
-            let bytes = state.with(|s| s.bytes_scanned);
-            format!(
-                "{} scanned · {}",
-                counted(files as u64, "file", "files"),
-                util::human_bytes(bytes)
-            )
-        }))
+            UpdatePhase::Installing { version } => {
+                view().child(caption(format!("Installing update {version}…")))
+            }
+            UpdatePhase::Ready { version } => {
+                quiet_button(format!("Restart to update to {version}"), update::restart)
+            }
+            _ => view(),
+        }
+    })
 }

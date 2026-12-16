@@ -29,6 +29,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 mod toast;
+mod update;
 mod widgets;
 mod window_state;
 

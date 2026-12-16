@@ -73,6 +73,9 @@ pub(crate) fn bootstrap() {
             app().update(|s| s.history = Arc::new(runs));
         }
     });
+    // A packaged copy checks for a signed update in the background; dev
+    // builds have no installed resources and skip the network entirely.
+    crate::ui::update::auto_check();
 }
 
 // --- Navigation -------------------------------------------------------------
@@ -119,6 +122,12 @@ pub(crate) fn open_history() {
 }
 
 pub(crate) fn open_settings() {
+    open_page(AppView::Settings);
+}
+
+/// Open Settings on General, where the update controls live.
+pub(crate) fn open_update_settings() {
+    app().update(|s| s.settings_tab = SettingsTab::General);
     open_page(AppView::Settings);
 }
 
