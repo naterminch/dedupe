@@ -1024,8 +1024,11 @@ fn cleanup_findings_delete_after_confirmation() {
         app.press("label:What to find")?;
         app.press("text:Temp files")?;
         app.wait_for("text:Deleted items")?;
+        // Let the select popup's closing surface leave before the next press.
+        app.wait_for_gone("text:Big files", std::time::Duration::from_secs(5))?;
         app.press("label:Where deleted files go")?;
         app.press("text:Delete permanently")?;
+        app.wait_for_gone("text:Move to trash", std::time::Duration::from_secs(5))?;
         app.press("text:Run cleanup scan")?;
         app.wait_for_within(
             "text:Delete 1 permanently (14 B)",
