@@ -8,4 +8,5 @@ TryExec=dedupe
 Icon=dedupe
 Terminal=false
 Categories=Utility;FileTools;
+StartupWMClass=com.naterminch.dedupe
 Keywords=duplicate;dedupe;cleanup;

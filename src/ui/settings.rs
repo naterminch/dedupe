@@ -11,12 +11,13 @@ use nsh_core::prelude::*;
 use crate::cache;
 use crate::cli::{FindMode, MatchMode};
 use crate::ui::actions;
-use crate::ui::palette::space;
+use crate::ui::palette::{colors, space, text};
 use crate::ui::state::{SettingsTab, app};
+use crate::ui::update::{self, UpdatePhase};
 use crate::ui::widgets::{
     SelectItem, caption, card, description, divider, dropdown_trigger, fast_scroll, heading, icons,
-    number_field, number_text, option_select, panel_title, radio_segmented, secondary_button,
-    section_title, side_pane, side_tabs, title_block, toggle_switch,
+    number_field, number_text, option_select, panel_title, primary_button, radio_segmented,
+    secondary_button, section_title, side_pane, side_tabs, title_block, toggle_switch,
 };
 use crate::ui_helpers::{counted, find_mode_caption, hash_caption};
 use crate::util;
@@ -99,9 +100,13 @@ struct SettingsShape {
     keep_index: usize,
     sort_biggest: bool,
     exact: bool,
+    update_phase: UpdatePhase,
+    update_installable: bool,
 }
 
 fn settings_shape() -> SettingsShape {
+    let (update_phase, update_installable) =
+        update::state().with(|u| (u.phase.clone(), u.installable));
     app().with(|s| SettingsShape {
         tab: s.settings_tab,
         cache_msg: s.cache_msg.clone(),
@@ -120,6 +125,8 @@ fn settings_shape() -> SettingsShape {
         keep_index: s.keep_index.unwrap_or(0),
         sort_biggest: s.sort_biggest,
         exact: s.exact,
+        update_phase,
+        update_installable,
     })
 }
 
@@ -363,6 +370,7 @@ fn general_page() -> View {
                     ),
                 ],
             ),
+            update_section(),
             section(
                 "Cache",
                 "Hashes and fingerprints cached between runs in ~/.dedupe/.",
@@ -387,6 +395,63 @@ fn general_page() -> View {
             ),
         ],
         view().child(caption(cache_msg)),
+    )
+}
+
+/// One row for the Updates section's status line, which can carry an error
+/// colour rather than the normal muted hint.
+fn update_row(status: View, control: View) -> View {
+    view()
+        .flex_row()
+        .flex_wrap()
+        .w_full()
+        .items_center()
+        .justify_between()
+        .gap(px(space::LG))
+        .px(px(space::LG))
+        .py(px(space::MD))
+        .child(
+            view()
+                .flex_col()
+                .flex_1()
+                .min_w(px(ROW_LABEL_MIN_W))
+                .gap(px(space::XXS))
+                .child(panel_title("Application updates"))
+                .child(status),
+        )
+        .child(view().flex_shrink_0().child(control))
+}
+
+fn update_section() -> View {
+    let (phase, installable) = update::state().with_untracked(|u| (u.phase.clone(), u.installable));
+    let (hint, is_error) = update::status_line(&phase, installable);
+    let status = if is_error {
+        view().child(
+            text(hint)
+                .text_size(px(text::CAPTION))
+                .text_color(colors::DANGER_TEXT),
+        )
+    } else {
+        view().child(caption(hint))
+    };
+    let control = match phase {
+        UpdatePhase::Idle => secondary_button("Check for updates", || update::check(true)),
+        UpdatePhase::Checking => view(),
+        UpdatePhase::UpToDate => secondary_button("Check again", || update::check(true)),
+        UpdatePhase::Available { .. } if installable => {
+            primary_button("Download & install", update::install)
+        }
+        UpdatePhase::Available { .. } => {
+            secondary_button("Open download page", update::open_download_page)
+        }
+        UpdatePhase::Downloading { .. } | UpdatePhase::Installing { .. } => view(),
+        UpdatePhase::Ready { .. } => primary_button("Restart to update", update::restart),
+        UpdatePhase::Error(_) => secondary_button("Try again", || update::check(true)),
+    };
+    section(
+        "Updates",
+        "Keep dedupe current with signed releases from GitHub.",
+        vec![update_row(status, control)],
     )
 }
 

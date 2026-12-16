@@ -183,24 +183,47 @@ needs its development packages, as CI installs them: `gcc`, `g++`, `clang`,
 FFmpeg is optional for most scans: it adds resolution, duration and codec info,
 video comparison, and audio fingerprints for `--music-by content`.
 
-Release downloads: `dedupe.exe` on Windows, the bare binary plus a `dedupe.desktop`
-launcher on Linux (put the binary on `PATH` or point `Exec=`/`TryExec=` at it), and
-a `dedupe.app` bundle on macOS (for the CLI, run or symlink
-`dedupe.app/Contents/MacOS/dedupe`). The GUI never opens a terminal window on any
-platform.
+Release downloads:
 
-The Linux launcher names its icon as a themed name (`Icon=dedupe`), and a desktop
-looks that up in the icon-theme directories, not next to the `.desktop` file.
-Unpack the archive's `share/` into `~/.local` so the icon lands where it is read:
+- **Windows**: `dedupe-v*-windows-x86_64-setup.exe`, a signed per-user setup wizard
+  (Start menu shortcut, optional desktop shortcut, Installed apps entry and
+  in-place upgrades), plus the portable `.zip` used by in-app updates.
+- **macOS**: `dedupe-v*-macos-aarch64.dmg`, a signed and notarized disk image with
+  the `dedupe.app` bundle and an Applications shortcut, plus the `.tar.gz`
+  archive used by in-app updates. For the CLI, run or symlink
+  `dedupe.app/Contents/MacOS/dedupe`.
+- **Linux**: `dedupe_<version>_amd64.deb` for Debian/Ubuntu (`sudo apt install
+  ./dedupe_*.deb`) and a portable `.tar.gz` (with `dedupe`, its desktop entry and
+  icon) for other desktops and in-app updates. The archive holds one `dedupe/`
+  directory; for example:
 
 ```
-tar -xzf dedupe-*.tar.gz -C ~/.local share
+mkdir -p ~/.local/opt ~/.local/bin ~/.local/share/applications \
+  ~/.local/share/icons/hicolor/256x256/apps
+tar -xzf dedupe-*.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/dedupe/dedupe ~/.local/bin/dedupe
+cp ~/.local/opt/dedupe/dedupe.desktop ~/.local/share/applications/
+cp ~/.local/opt/dedupe/dedupe.png ~/.local/share/icons/hicolor/256x256/apps/
 ```
 
-The macOS app is ad-hoc signed, not notarized, so the first launch is blocked as
-coming from an unidentified developer: open it via right-click → Open (or System
-Settings → Privacy & Security → Open Anyway), or clear the download quarantine with
-`xattr -dr com.apple.quarantine dedupe.app`.
+The GUI never opens a terminal window on any platform.
+
+## Updates
+
+Installed copies check the signed `latest.json` manifest on GitHub Releases at
+startup and from **Settings → General → Updates**. When a newer release is
+available, the app downloads it, verifies its SHA-256 and signature, replaces the
+installed copy, and offers **Restart to update**. Copies installed from a system
+package open the release download page instead. See
+[docs/releasing.md](docs/releasing.md) for signing certificates, notarization and
+the release manifest key.
+
+The Windows installer, macOS app/DMG and Linux checksums are signed when the
+repository's release signing secrets are configured. Without the macOS Developer
+ID secrets the app is ad-hoc signed and not notarized, so the first launch is
+blocked as coming from an unidentified developer: open it via right-click → Open
+(or System Settings → Privacy & Security → Open Anyway), or clear the download
+quarantine with `xattr -dr com.apple.quarantine dedupe.app`.
 
 ## How it works
 

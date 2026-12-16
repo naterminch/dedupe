@@ -8,7 +8,7 @@
 //! the real `~/.dedupe/dedupe.json` or `~/.dedupe/history.json`.
 
 use std::path::{Path, PathBuf};
-use std::sync::{MutexGuard, PoisonError};
+use std::sync::{Arc, MutexGuard, PoisonError};
 
 use nsh_core::Size;
 use nsh_core::element::Root;
@@ -33,6 +33,13 @@ fn start() -> (Headless, PrefsGuard) {
 /// [`start`], running `prepare` once the temp files are in place and before
 /// the app mounts and reads them.
 fn start_with(prepare: impl FnOnce()) -> (Headless, PrefsGuard) {
+    start_with_network(prepare, None)
+}
+
+fn start_with_network(
+    prepare: impl FnOnce(),
+    network: Option<Arc<dyn nsh_engine::Network>>,
+) -> (Headless, PrefsGuard) {
     let lock = ENV_LOCK.lock().unwrap_or_else(PoisonError::into_inner);
     let path = std::env::temp_dir().join(format!(
         "dedupe-ui-prefs-{}-{}.json",
@@ -50,6 +57,7 @@ fn start_with(prepare: impl FnOnce()) -> (Headless, PrefsGuard) {
     prepare();
     let config = EngineConfig {
         viewport: Size::new(px(1120.0), px(640.0)),
+        network,
         ..EngineConfig::new(Root::of::<DedupeApp>())
     };
     let app = Headless::start(config).expect("the engine starts");
@@ -163,6 +171,36 @@ fn settings_page_opens_and_closes() {
     app.press("label:Scan workspace").expect("close settings");
     app.wait_for("text:Scan for duplicates")
         .expect("main flow returns");
+}
+
+#[test]
+fn settings_shows_the_updates_section() {
+    let (mut app, _guard) = start();
+    app.wait_for("label:Settings").expect("settings button");
+    app.press("label:Settings").expect("open settings");
+    app.wait_for("text:Application updates")
+        .expect("updates row");
+    app.wait_for("text:Check for updates")
+        .expect("update check button");
+}
+
+#[test]
+fn update_check_surfaces_network_errors() {
+    let mut response = nsh_testing::StubResponse::default();
+    response.status = 500;
+    let network = Arc::new(nsh_testing::StubNetwork::new([(
+        "GET https://github.com/naterminch/dedupe/releases/latest/download/latest.json".to_owned(),
+        response,
+    )]));
+    let (mut app, _guard) = start_with_network(|| {}, Some(network));
+    app.wait_for("label:Settings").expect("settings button");
+    app.press("label:Settings").expect("open settings");
+    app.wait_for("text:Check for updates")
+        .expect("update check button");
+    app.press("text:Check for updates")
+        .expect("press check for updates");
+    app.wait_for("text:The update server returned HTTP 500.")
+        .expect("the failed check is reported in Settings");
 }
 
 #[test]
@@ -986,8 +1024,11 @@ fn cleanup_findings_delete_after_confirmation() {
         app.press("label:What to find")?;
         app.press("text:Temp files")?;
         app.wait_for("text:Deleted items")?;
+        // Let the select popup's closing surface leave before the next press.
+        app.wait_for_gone("text:Big files", std::time::Duration::from_secs(5))?;
         app.press("label:Where deleted files go")?;
         app.press("text:Delete permanently")?;
+        app.wait_for_gone("text:Move to trash", std::time::Duration::from_secs(5))?;
         app.press("text:Run cleanup scan")?;
         app.wait_for_within(
             "text:Delete 1 permanently (14 B)",

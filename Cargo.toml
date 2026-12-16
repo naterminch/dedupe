@@ -46,6 +46,10 @@ nsh-base = { version = "0.10.0", default-features = false }
 # wordmark. nsh 0.5 drew them either way, and the platform crates' own `svg`
 # feature only forwards to this one.
 nsh-core = { version = "0.10.0", features = ["svg"] }
+# Signed GitHub Releases manifest checks, verified downloads and in-place
+# replacement on macOS, Windows and Linux. The app supplies the HTTP transport
+# through nsh-core's fetch so updates use the platform network stack.
+nsh-updater = "0.10.0"
 rayon = "1.12.0"
 rfd = "0.18.0"
 serde = { version = "1.0.230", features = ["derive"] }
