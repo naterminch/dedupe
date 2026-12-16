@@ -30,11 +30,29 @@ pub fn run() {
         .filter(WindowGeometry::usable)
         .map(|g| (g.width as i32, g.height as i32))
         .unwrap_or((1120, 640));
-    // Closing the window does not end `run_app` on nsh 0.4.0; the watcher
-    // ends the process as soon as the window is gone, saving its frame.
+    // nsh 0.7+ ends `run_app` when the last window closes; keep the Windows
+    // watcher as a fallback that saves the last frame before the process
+    // exits (the close handler in `root.rs` also asks for it).
     window_state::exit_when_window_closes();
+    // nsh 0.7's window model v2: the root declares `window()` and inherits
+    // its launch size and title from these options. Closing the last window
+    // quits on every platform, including macOS (the old run_app returned
+    // when its window closed).
+    let main_window = nsh_core::desktop::MainWindowOptions::from_json(&serde_json::json!({
+        "title": WINDOW_TITLE,
+        "defaultSize": { "width": size.0, "height": size.1 },
+    }))
+    .expect("valid main-window options");
+    let application = nsh_core::desktop::ApplicationOptions::from_json(&serde_json::json!({
+        "quitMode": "lastWindowClosed",
+    }))
+    .expect("valid application options");
+    let root = platform::Root::of::<DedupeApp>()
+        .app_id(APP_ID)
+        .main_window(main_window)
+        .application(application);
     let exit = platform::run_app(
-        platform::AppSource::Rust(platform::Root::of::<DedupeApp>().app_id(APP_ID)),
+        platform::AppSource::Rust(root),
         platform::AppOptions {
             title: WINDOW_TITLE.to_owned(),
             app_id: APP_ID.to_owned(),

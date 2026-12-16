@@ -21,8 +21,23 @@ use crate::ui::{actions, compare, history, results, settings, shell, toast};
 use crate::ui_helpers::counted;
 use crate::util;
 
+/// The app's single desktop window. nsh 0.7's window model v2 requires a
+/// desktop root to declare its window; the title and launch size come from
+/// `Root::main_window` in `ui::app`.
 #[component]
 pub fn DedupeApp() -> impl IntoElement {
+    nsh_core::element::desktop::window()
+        .id("main")
+        .on_open_change(|change| {
+            if !change.open {
+                crate::ui::window_state::save_frame();
+            }
+        })
+        .content(app_shell)
+}
+
+#[component]
+fn AppShell() -> impl IntoElement {
     effect(|| untracked(actions::bootstrap));
     // Escape first closes the keyboard (fires even inside inputs);
     // outside an input it is navigation: close a confirmation, or leave the
@@ -35,6 +50,8 @@ pub fn DedupeApp() -> impl IntoElement {
             repeat: false,
             pass_through: false,
             for_focus: false,
+            scope: KeyScope::Window,
+            over_focused: nsh_core::keymap::OverFocused::Never,
         },
         |_| dismiss_keyboard(),
     );
@@ -45,6 +62,8 @@ pub fn DedupeApp() -> impl IntoElement {
             repeat: false,
             pass_through: false,
             for_focus: false,
+            scope: KeyScope::Window,
+            over_focused: nsh_core::keymap::OverFocused::Never,
         },
         |_| actions::escape_leaves_page(),
     );
