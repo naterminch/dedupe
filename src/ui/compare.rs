@@ -436,6 +436,8 @@ const KEYS: KeyOptions = KeyOptions {
     repeat: true,
     pass_through: false,
     for_focus: false,
+    scope: KeyScope::Window,
+    over_focused: nsh_core::keymap::OverFocused::Never,
 };
 
 /// The lens and the panes' geometry, shared by the keys, the toolbar and the

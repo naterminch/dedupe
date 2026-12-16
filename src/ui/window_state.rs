@@ -106,14 +106,15 @@ pub(crate) fn restore(saved: Option<WindowGeometry>) {
     let Some(g) = saved.filter(WindowGeometry::usable) else {
         return;
     };
-    // The main window: this runs before any render, so the command addresses
-    // the root directly instead of resolving a window from context.
-    let window = nsh_core::element::desktop::main_window();
-    // Position and mode only. `AppOptions.size` already applied the saved
-    // client size at creation, so replaying it here would set the *outer*
-    // frame to a client size: the window would reopen one title bar and two
-    // borders smaller than it was left, with a visible shrink just after the
-    // first paint. Its size is not this function's to set.
+    // The declared app window: bootstrap runs inside the window's content,
+    // so `current_window()` resolves it. (In nsh 0.7+ the app root's
+    // `main_window()` ref is the invisible host and ignores window commands.)
+    let window = nsh_core::element::desktop::current_window();
+    // Position and mode only. The launch `defaultSize` already applied the
+    // saved client size at creation, so replaying it here would set the
+    // *outer* frame to a client size: the window would reopen one title bar
+    // and two borders smaller than it was left, with a visible shrink just
+    // after the first paint. Its size is not this function's to set.
     window.set_bounds(WindowFrame {
         x: Some(nsh_core::Points(g.x)),
         y: Some(nsh_core::Points(g.y)),
@@ -145,13 +146,13 @@ pub(crate) fn start_watching() {}
 
 /// End the process when the app window closes.
 ///
-/// Closing the window destroys it, but on nsh 0.4.0 `run_app` never returns
-/// afterwards: its loop stops pumping messages and the UI thread parks with
-/// nothing left to dispatch, so `main` would never finish. The window is
-/// gone either way, yet the process lingers in Task Manager and keeps the
-/// single-instance mutex, so the next launch raises no window and looks
-/// broken. Watching for our window is the one signal that survives: it is
-/// seen once the app is up, and its disappearance means the user closed it.
+/// nsh 0.7+ quits the app itself once the last declared window closes
+/// (`quitMode: lastWindowClosed`). On nsh 0.4.0 `run_app` never returned
+/// after the window closed, and the process lingered in Task Manager holding
+/// the single-instance mutex; the watcher remains as a fallback that saves
+/// the last frame before exiting. Watching for our window is the one signal
+/// that survives: it is seen once the app is up, and its disappearance means
+/// the user closed it.
 ///
 /// Two consecutive misses are required so a lookup that races a momentary
 /// window teardown (a DPI or theme re-create) cannot quit the app.
@@ -201,7 +202,7 @@ pub(crate) fn exit_when_window_closes() {}
 /// size and place the user actually left behind. Read-modify-write on disk so
 /// the settings the app already saved stay as they are.
 #[cfg(all(target_os = "windows", not(test)))]
-fn save_frame() {
+pub(crate) fn save_frame() {
     let Some(frame) = current() else {
         return;
     };
@@ -209,6 +210,9 @@ fn save_frame() {
     prefs.window = Some(frame);
     let _ = prefs.save();
 }
+
+#[cfg(any(not(target_os = "windows"), test))]
+pub(crate) fn save_frame() {}
 
 /// Sample the real frame into [`LAST_FRAME`].
 #[cfg(all(target_os = "windows", not(test)))]
