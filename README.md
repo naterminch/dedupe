@@ -130,8 +130,9 @@ FFmpeg is optional: it adds media metadata, video previews/comparison and
 
 - **Windows:** `dedupe-v*-windows-x86_64-setup.exe` per-user installer, plus the
   portable `.zip` used for updates.
-- **macOS:** `dedupe-v*-macos-aarch64.dmg` with `dedupe.app` and Applications
-  shortcut, plus `.tar.gz` for updates. CLI:
+- **macOS:** `dedupe-v*-macos-aarch64.dmg` for Apple silicon or
+  `dedupe-v*-macos-x86_64.dmg` for Intel, each with `dedupe.app` and an
+  Applications shortcut, plus the matching `.tar.gz` for updates. CLI:
   `dedupe.app/Contents/MacOS/dedupe`.
 - **Linux:** `dedupe_<version>_amd64.deb`, or the portable `.tar.gz`:
 
