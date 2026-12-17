@@ -2,7 +2,8 @@
 
 Publishing a GitHub Release tagged `vX.Y.Z` runs
 [.github/workflows/release.yml](../.github/workflows/release.yml). It builds one
-package per OS, publishes the signed update manifest and uploads checksums.
+package per target — Windows x86_64, Linux x86_64, macOS Apple silicon and macOS
+Intel — publishes the signed update manifest and uploads checksums.
 
 ## What the workflow publishes
 
@@ -10,6 +11,7 @@ package per OS, publishes the signed update manifest and uploads checksums.
 | --- | --- | --- |
 | Windows | `dedupe-vX.Y.Z-windows-x86_64-setup.exe` (Inno Setup) | `dedupe-vX.Y.Z-windows-x86_64.zip` |
 | macOS (Apple silicon) | `dedupe-vX.Y.Z-macos-aarch64.dmg` | `dedupe-vX.Y.Z-macos-aarch64.tar.gz` |
+| macOS (Intel) | `dedupe-vX.Y.Z-macos-x86_64.dmg` | `dedupe-vX.Y.Z-macos-x86_64.tar.gz` |
 | Linux | `dedupe_X.Y.Z_amd64.deb` | `dedupe-vX.Y.Z-linux-x86_64.tar.gz` |
 
 The `publish` job also attaches:
