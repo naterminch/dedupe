@@ -41,6 +41,9 @@ pub fn run() {
     let main_window = nsh_core::desktop::MainWindowOptions::from_json(&serde_json::json!({
         "title": WINDOW_TITLE,
         "defaultSize": { "width": size.0, "height": size.1 },
+        // The smallest window the folder pane, work area and dialogs stay
+        // intact in; a restored smaller frame is clamped to it.
+        "minSize": { "width": 1024, "height": 620 },
     }))
     .expect("valid main-window options");
     let application = nsh_core::desktop::ApplicationOptions::from_json(&serde_json::json!({

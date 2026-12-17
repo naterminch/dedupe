@@ -21,7 +21,7 @@ use crate::ui::palette::space;
 use crate::ui::state::app;
 use crate::ui::widgets::{
     alert_dialog, amount, caption, card, description, divider, fading_in, fast_scroll,
-    fast_scroll_max, field_label, heading, hint, panel_title, primary_button, quiet_button,
+    fast_scroll_max, field_label, heading, hint, panel_title, primary_button, quiet_button_named,
     secondary_button, section_title, title_block,
 };
 use crate::ui_helpers::{counted, fit_text};
@@ -55,6 +55,11 @@ const FOLDER_CHARS: usize = 60;
 /// Files the restore dialog draws per section before it counts the rest.
 const RESTORE_ROWS: usize = 100;
 
+/// Fixed trailing lanes on a History row: every run's size and way back end
+/// on the same two edges, whatever the label or button length.
+const HISTORY_SIZE_W: f32 = 132.0;
+const HISTORY_ACTION_W: f32 = 176.0;
+
 /// The tallest the restore dialog's list grows before it scrolls, so its
 /// buttons stay on screen at the default window height.
 const RESTORE_LIST_MAX_H: f32 = 320.0;
@@ -68,7 +73,7 @@ pub(crate) fn history_page() -> View {
         .gap(px(space::XL))
         .px(px(space::MA))
         .py(px(space::XXL))
-        .child(title_block(
+        .child(view().flex_row().w_full().child(title_block(
             heading("History"),
             description(|| {
                 app().with(|s| match s.history.len() {
@@ -80,7 +85,7 @@ pub(crate) fn history_page() -> View {
                     ),
                 })
             }),
-        ))
+        )))
         .child(fast_scroll(
             &HISTORY_AT,
             dynamic(|| {
@@ -150,8 +155,14 @@ fn run_row(run: &Run) -> View {
                 .child(panel_title(run.describe()).truncate())
                 .child(caption(line.join(" · ")).truncate()),
         )
-        .child(amount(run.size_label()))
-        .child(way_back)
+        .child(amount(run.size_label()).w(px(HISTORY_SIZE_W)).text_right())
+        .child(
+            view()
+                .w(px(HISTORY_ACTION_W))
+                .flex_row()
+                .justify_end()
+                .child(way_back),
+        )
 }
 
 /// The folders the run's scan looked at, cut to the row.
@@ -296,10 +307,16 @@ fn file_row(item: &PlannedItem, left_out: Option<bool>) -> View {
         .child(caption(util::human_bytes(item.size)));
     if let Some(left_out) = left_out {
         let path = item.path.clone();
-        row = row.child(quiet_button(
-            if left_out { "Put back too" } else { "Leave it" },
-            move || actions::toggle_restore_item(&path),
-        ));
+        let file = file_name(&item.path);
+        let label = if left_out { "Put back too" } else { "Leave it" };
+        let accessible = if left_out {
+            format!("Put {file} back too")
+        } else {
+            format!("Leave {file} out")
+        };
+        row = row.child(quiet_button_named(label, accessible, move || {
+            actions::toggle_restore_item(&path);
+        }));
     }
     row
 }

@@ -11,13 +11,14 @@ use nsh_core::prelude::*;
 use crate::cache;
 use crate::cli::{FindMode, MatchMode};
 use crate::ui::actions;
-use crate::ui::palette::{colors, space, text};
+use crate::ui::palette::space;
 use crate::ui::state::{SettingsTab, app};
 use crate::ui::update::{self, UpdatePhase};
 use crate::ui::widgets::{
-    SelectItem, caption, card, description, divider, dropdown_trigger, fast_scroll, heading, icons,
-    number_field, number_text, option_select, panel_title, primary_button, radio_segmented,
-    secondary_button, section_title, side_pane, side_tabs, title_block, toggle_switch,
+    SelectItem, caption, card, description, divider, dropdown_trigger, error_caption, fast_scroll,
+    heading, icons, number_field, number_text, option_select, panel_title, primary_button,
+    radio_segmented, secondary_button, section_title, side_pane, side_tabs, title_block,
+    toggle_switch, turning_ring,
 };
 use crate::ui_helpers::{counted, find_mode_caption, hash_caption};
 use crate::util;
@@ -214,7 +215,7 @@ fn row(label: &'static str, hint: impl IntoReactive<SharedString>, control: View
                 .min_w(px(ROW_LABEL_MIN_W))
                 .gap(px(space::XXS))
                 .child(panel_title(label))
-                .child(caption(hint)),
+                .child(description(hint)),
         )
         .child(view().flex_shrink_0().child(control))
 }
@@ -234,7 +235,7 @@ fn choice_row(label: &'static str, hint: impl IntoReactive<SharedString>, contro
                 .flex_col()
                 .gap(px(space::XXS))
                 .child(panel_title(label))
-                .child(caption(hint)),
+                .child(description(hint)),
         )
         .child(control)
 }
@@ -425,12 +426,19 @@ fn update_row(status: View, control: View) -> View {
 fn update_section() -> View {
     let (phase, installable) = update::state().with_untracked(|u| (u.phase.clone(), u.installable));
     let (hint, is_error) = update::status_line(&phase, installable);
+    let busy = matches!(
+        phase,
+        UpdatePhase::Checking | UpdatePhase::Downloading { .. } | UpdatePhase::Installing { .. }
+    );
     let status = if is_error {
-        view().child(
-            text(hint)
-                .text_size(px(text::CAPTION))
-                .text_color(colors::DANGER_TEXT),
-        )
+        view().child(error_caption(hint))
+    } else if busy {
+        view()
+            .flex_row()
+            .items_center()
+            .gap(px(space::SM))
+            .child(turning_ring(16.0))
+            .child(caption(hint))
     } else {
         view().child(caption(hint))
     };

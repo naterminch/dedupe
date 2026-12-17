@@ -120,22 +120,26 @@ fn shell_shows_the_core_controls() {
 
 /// The window edge is not a scroll: every view the layout places has to end
 /// inside the client, or the bottom of the app is unreachable. This pins the
-/// 1120x640 viewport the rest of the suite lays out against. The paper
-/// grain's tiles are the one exception: decorative, and cropped by design.
+/// 1120x640 viewport the rest of the suite lays out against. The ambient
+/// backdrop layer is the one exception: decorative, full-window, and never
+/// interactive.
 #[test]
 fn no_view_extends_past_the_window() {
     let (mut app, _guard) = start();
     app.wait_for("text:dedupe").expect("header");
     let nodes = app.screen().layout_nodes();
-    let grain: Vec<_> = nodes
+    let backdrop: Vec<_> = nodes
         .iter()
-        .filter(|n| n.test_id.as_deref() == Some(crate::ui::widgets::GRAIN_TEST_ID))
+        .filter(|n| n.test_id.as_deref() == Some(crate::ui::widgets::BACKDROP_TEST_ID))
         .map(|n| n.id)
         .collect();
-    assert!(!grain.is_empty(), "the ground carries its grain layer");
-    let in_grain = |mut id| {
+    assert!(
+        !backdrop.is_empty(),
+        "the ground carries its backdrop layer"
+    );
+    let in_backdrop = |mut id| {
         while let Some(node) = nodes.iter().find(|n| n.id == id) {
-            if grain.contains(&node.id) {
+            if backdrop.contains(&node.id) {
                 return true;
             }
             if node.parent == id {
@@ -148,7 +152,7 @@ fn no_view_extends_past_the_window() {
     let overflow: Vec<String> = nodes
         .iter()
         .filter(|node| node.bounds.origin.y.0 + node.bounds.size.height.0 > 640.5)
-        .filter(|node| !in_grain(node.id))
+        .filter(|node| !in_backdrop(node.id))
         .map(|node| {
             format!(
                 "{:?} at y={:.1} h={:.1}",
@@ -171,6 +175,30 @@ fn settings_page_opens_and_closes() {
     app.press("label:Scan workspace").expect("close settings");
     app.wait_for("text:Scan for duplicates")
         .expect("main flow returns");
+}
+
+#[test]
+fn scan_status_strip_belongs_to_the_workspace() {
+    let (mut app, _guard) = start();
+    app.wait_for("text:Choose a folder and press Scan.")
+        .expect("status strip on the workspace");
+    app.press("label:Settings").expect("open settings");
+    app.wait_for("text:Preferences").expect("settings nav");
+    app.wait_for_gone(
+        "text:Choose a folder and press Scan.",
+        std::time::Duration::from_secs(1),
+    )
+    .expect("settings owns its whole page");
+    app.press("label:History").expect("open history");
+    app.wait_for("text:History").expect("history heading");
+    assert!(
+        !app.shows("Choose a folder and press Scan."),
+        "history owns its whole page"
+    );
+    app.press("label:Scan workspace")
+        .expect("back to workspace");
+    app.wait_for("text:Choose a folder and press Scan.")
+        .expect("status strip returns with the workspace");
 }
 
 #[test]
@@ -661,6 +689,43 @@ fn keeper_tile_shows_why_it_stays() {
     result.expect("the keeper's reason shows, and follows a manual pick");
 }
 
+/// The delete control is a checkbox whose word and state agree: it reads
+/// "Delete", is unticked while the copy stays, and names the file so a
+/// screen reader can tell one copy's checkbox from another's.
+#[test]
+fn duplicate_tick_is_a_named_delete_checkbox() {
+    let (mut app, _guard) = start();
+    let dir = std::env::temp_dir().join(format!(
+        "dedupe-tick-fixture-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).expect("fixture dir");
+    for name in ["notes.txt", "notes (1).txt"] {
+        std::fs::write(dir.join(name), vec![b'x'; 4096]).expect("fixture file");
+    }
+    let result: Result<(), String> = (|| {
+        app.wait_for("text:Scan a folder")?;
+        let mut pasted = nsh_core::PasteEvent::default();
+        pasted.text = dir.display().to_string();
+        app.paste("text:Scan a folder", &pasted)?;
+        app.press("label:Add folder")?;
+        app.wait_for("label:Remove folder")?;
+        app.press("text:Scan for duplicates")?;
+        app.wait_for_within(
+            "label:Delete notes (1).txt",
+            std::time::Duration::from_secs(60),
+        )?;
+        app.wait_for("text:Delete")?;
+        Ok(())
+    })();
+    let _ = std::fs::remove_dir_all(&dir);
+    result.expect("the duplicate tick is a named delete checkbox");
+}
+
 /// A scan that finds media must render its groups: every member row draws a
 /// thumbnail (photo from the file itself, video from a poster frame), and a
 /// video whose poster cannot be extracted must not keep the list from
@@ -768,13 +833,13 @@ fn video_preview_plays_and_stops() {
         app.wait_for_within("text:/group/", std::time::Duration::from_secs(60))?;
         // A video group offers the inline player: both cards have one, and
         // pressing either starts that card's clip.
-        app.wait_for("label:Play video")?;
-        app.press("label:Play video >> nth=0")?;
-        app.wait_for("label:Stop video")?;
-        app.press("label:Stop video >> nth=0")?;
+        app.wait_for("label:Play video two.mp4")?;
+        app.press("label:Play video two.mp4")?;
+        app.wait_for("label:Stop video two.mp4")?;
+        app.press("label:Stop video two.mp4")?;
         // Stopping returns the card to its poster/placeholder state.
         for _ in 0..60 {
-            if app.screen().count("label:Stop video").unwrap_or(0) == 0 {
+            if app.screen().count("label:Stop video two.mp4").unwrap_or(0) == 0 {
                 return Ok(());
             }
             std::thread::sleep(std::time::Duration::from_millis(50));
@@ -813,8 +878,10 @@ fn image_cards_have_no_play_button() {
         app.wait_for("text:/one\\.png/")?;
         // Let a wrongly offered control show up before asserting it is absent.
         std::thread::sleep(std::time::Duration::from_millis(300));
-        let players = app.screen().count("label:Play video").unwrap_or(0)
-            + app.screen().count("label:Stop video").unwrap_or(0);
+        let players = app.screen().count("label:Play video one.png").unwrap_or(0)
+            + app.screen().count("label:Play video two.png").unwrap_or(0)
+            + app.screen().count("label:Stop video one.png").unwrap_or(0)
+            + app.screen().count("label:Stop video two.png").unwrap_or(0);
         if players > 0 {
             return Err("an image card offers a play control".to_string());
         }

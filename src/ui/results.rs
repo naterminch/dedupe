@@ -21,13 +21,13 @@ use crate::ui::state::{
 use crate::ui::widgets::{
     BadgeTone, Decision, Ink, Kind, PreviewFill, PreviewSize, SelectItem, action_bar, action_group,
     alert_dialog, amount, arriving, badge, body, caption, card, clip_glyph, count_up,
-    danger_button, description, disclosure, divider, dropdown_trigger, entering, error_notice,
-    fading_in, fast_scroll, fast_scroll_by, fast_scroll_max, field, field_label, figure,
-    ghost_button, heading, hint, icon_button, icon_ghost_button, icon_secondary_button,
-    icon_segmented, icons, ink_lift, keeper_badge, kind_preview, name, notice, option_select,
-    panel_title, press_to_play, pressed_seal, preview_frame, preview_image, primary_button,
-    progress_bar, quiet_button, radio_segmented, secondary_button, section_title, segmented, tick,
-    tile, title_block, turning_enso, video_player,
+    danger_button, description, disclosure, divider, dropdown_trigger, error_notice, fading_in,
+    fast_scroll, fast_scroll_by, fast_scroll_max, field, field_label, figure, ghost_button,
+    heading, hint, icon_button, icon_ghost_button, icon_ghost_button_named, icon_secondary_button,
+    icon_segmented, icons, keeper_badge, kind_preview, name, notice, option_select, panel_title,
+    press_to_play, preview_frame, preview_image, primary_button, progress_bar, quiet_button_named,
+    radio_segmented, secondary_button, section_title, segmented, settle_transition, settled_badge,
+    tick, tile, title_block, turning_ring, video_player,
 };
 use crate::ui_helpers::{counted, fit_text};
 use crate::util;
@@ -168,7 +168,7 @@ fn path_source(path: &Path) -> String {
 }
 
 pub(crate) fn results() -> View {
-    // On the root ground: transparent, so its grain runs on under the pane.
+    // On the ambient canvas: transparent, so the live backdrop runs under the pane.
     view()
         .flex_col()
         .flex_1()
@@ -265,8 +265,8 @@ fn duplicate_workspace() -> View {
         // delete, a consolidate, a re-sort, Show more. Keeper picks and ticks
         // update their own cards, so pressing Keep never rebuilds (or
         // reorders) the list. When a delete clears the last group, the cards
-        // lift off the paper and the outcome is inked in behind them.
-        .child(ink_lift(
+        // dissolve through a liquid field and the outcome settles in behind them.
+        .child(settle_transition(
             || {
                 app().with(|s| {
                     s.has_scanned
@@ -336,7 +336,7 @@ fn header_row() -> View {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Answer {
     /// No figure: the scan is running (a count of bytes found so far would
-    /// read as the result), it found nothing (a vermilion "0 B" would shout
+    /// read as the result), it found nothing (a red "0 B" would shout
     /// over the card that says so), or copies came back from the trash and
     /// the numbers wait for the next scan.
     Waiting,
@@ -824,7 +824,7 @@ pub(crate) fn delete_confirm() -> View {
                 .flex_1()
                 .min_w(px(0.0))
                 // `body` here is the dialog's list; the text role by path.
-                .child(crate::ui::widgets::body(file_name).truncate())
+                .child(crate::ui::widgets::body(file_name.clone()).truncate())
                 .child(caption(fit_text(&folder, PLAN_FOLDER_CHARS)).truncate())
                 .tooltip(hint(full));
             let index = group.index;
@@ -840,12 +840,20 @@ pub(crate) fn delete_confirm() -> View {
                     .child(member_preview(&thumb, &member.path, PreviewSize::Thumb))
                     .child(cell)
                     .child(caption(util::human_bytes(member.size)))
-                    .child(quiet_button("Keep this one instead", move || {
-                        actions::set_keeper(index, &keep_path);
-                    }))
-                    .child(quiet_button("Keep too", move || {
-                        actions::toggle_selected(&untick_path);
-                    })),
+                    .child(quiet_button_named(
+                        "Keep this one instead",
+                        format!("Keep {file_name} instead"),
+                        move || {
+                            actions::set_keeper(index, &keep_path);
+                        },
+                    ))
+                    .child(quiet_button_named(
+                        "Keep too",
+                        format!("Keep {file_name} too"),
+                        move || {
+                            actions::toggle_selected(&untick_path);
+                        },
+                    )),
             );
         }
         // One rule between plans: two groups of paths ran together as one
@@ -1213,8 +1221,8 @@ fn progress_header() -> View {
         .child(danger_button("Stop", actions::stop_scan))
 }
 
-/// A running scan: the ensō turning beside its progress. The ensō and the
-/// bar live outside the part a tick rebuilds, so the ensō's turn never
+/// A running scan: the progress ring turning beside its progress. The ring
+/// and the bar live outside the part a tick rebuilds, so its turn never
 /// restarts, and the bar rebuilds only when its fill moves — while the scan
 /// cannot count, its sweep runs on undisturbed.
 fn scan_card() -> View {
@@ -1228,7 +1236,7 @@ fn scan_card() -> View {
         .items_center()
         .gap(px(space::LG))
         .p(px(space::LG))
-        .child(turning_enso(ENSO_SIDE))
+        .child(turning_ring(RING_SIDE))
         .child(
             view()
                 .flex_col()
@@ -1243,23 +1251,22 @@ fn scan_card() -> View {
         )
 }
 
-/// The ensō's side on the scan card: the height of the phase and its count.
-const ENSO_SIDE: f32 = 36.0;
+/// The progress ring's side on the scan card: the height of the phase and its count.
+const RING_SIDE: f32 = 36.0;
 
 /// The setup page: what the next scan covers and how it decides, as one
 /// form, with the scan itself as the screen's one primary action. Its title
 /// row sits where the results' title will, so starting a scan changes the
 /// content under a header that stays put.
 fn setup() -> View {
-    // The page arrives as one piece instead of appearing fully formed.
-    let enter = entering();
+    // The workspace wrapper owns the page arrival; the setup form inherits it
+    // instead of playing a second rising fade on top.
     view()
         .flex_col()
         .w_full()
         .gap(px(space::LG))
         .child(setup_header())
         .child(setup_form())
-        .bind_motion(&enter)
 }
 
 /// The title, the scope of the next run in one plain line, and Scan.
@@ -1443,7 +1450,8 @@ fn form_row(label: &'static str, note: Option<&'static str>, control: View) -> V
         .gap(px(space::LG))
         .px(px(space::LG))
         // 10 pt: the whole form, every row with its note, fits the default
-        // 1120×640 window without scrolling.
+        // 1120×640 window at the default text size; larger text scrolls
+        // rather than squeezing the rows.
         .py(px(space::SM + space::XXS))
         .child(
             view()
@@ -1688,14 +1696,14 @@ fn cleared_card(cleared: Cleared) -> View {
             actions::undo_last,
         ));
     }
-    // The clean-up is settled: the seal says so in the margin of the card.
+    // The clean-up is settled: the check badge says so in the margin of the card.
     // Copies that came back from the trash are not a settled clean-up.
     let settled = matches!(cleared, Cleared::Removed { .. });
     outcome_card(title, detail, settled).child(buttons)
 }
 
 /// The card a finished act leaves: its title over what happened, and for a
-/// clean-up that went through, the 済 (settled) seal pressed beside them.
+/// clean-up that went through, the settled check badge pressed beside them.
 fn outcome_card(title: String, detail: String, settled: bool) -> View {
     card().gap(px(space::LG)).p(px(space::XL)).child(
         view()
@@ -1711,13 +1719,13 @@ fn outcome_card(title: String, detail: String, settled: bool) -> View {
                     .child(section_title(title))
                     .child(description(detail)),
             )
-            .child(when(settled, || pressed_seal(SEAL_SIDE))),
+            .child(when(settled, || settled_badge(BADGE_SIDE))),
     )
 }
 
-/// The settled seal's side: it reads as a seal across the card's two lines
+/// The settled badge's side: it reads as a mark across the card's two lines
 /// of text, not as an icon.
-const SEAL_SIDE: f32 = 44.0;
+const BADGE_SIDE: f32 = 44.0;
 
 /// A scan that found nothing: what to change and where. `rescan` adds the
 /// button that runs the same scan again — on the duplicates page the scan form
@@ -1950,14 +1958,20 @@ fn group_card(position: usize, group: &Group, expanded: bool, layout: Layout) ->
         }));
     // Photos and clips can be looked at side by side; the action sits beside
     // the header, not inside it, so pressing it never folds the card.
-    let compare =
-        actions::comparable(group).then(|| {
-            view()
-            .child(quiet_button("Compare", move || actions::open_compare(index)))
+    let compare_label = group
+        .members
+        .first()
+        .map(|m| format!("Compare copies of {}", member_name(m)))
+        .unwrap_or_else(|| "Compare copies".to_string());
+    let compare = actions::comparable(group).then(|| {
+        view()
+            .child(quiet_button_named("Compare", compare_label, move || {
+                actions::open_compare(index)
+            }))
             .tooltip(hint(
                 "Look at the copies side by side, zoomed together, before choosing which one stays",
             ))
-        });
+    });
     disclosure(
         expanded,
         move || actions::toggle_expanded(index),
@@ -2199,10 +2213,10 @@ fn member_row(
 /// The controls line both layouts use: the tick, size, similarity, the
 /// protected badge, Play for a clip, and the keeper pick.
 ///
-/// One verb pair says where every copy stands: the keeper wears "Keeping"
-/// (a badge, not a checkbox — there is no choice to make about the copy
-/// that stays) with why it stays beside it, a ticked copy reads "Delete",
-/// an unticked one "Keep too". The keeper pick is the one action that
+/// Where every copy stands: the keeper wears "Keeping" (a badge, not a
+/// checkbox — there is no choice to make about the copy that stays) with why
+/// it stays beside it; the other copies carry a "Delete" checkbox, ticked
+/// when they are marked to go. The keeper pick is the one action that
 /// moves the mark: it makes this copy the keeper and puts the retiring
 /// keeper on the delete list, where the amber edge and the Delete word show
 /// it at once.
@@ -2218,6 +2232,7 @@ fn member_actions(
         .map(|s| format!("{:.0}% similar", s * 100.0));
     let keep_path = member.path.clone();
     let play_path = member.path.clone();
+    let file_label = member_name(member);
     let playing = play.unwrap_or(false);
     view()
         .flex_row()
@@ -2241,7 +2256,7 @@ fn member_actions(
             } else {
                 (icons::PLAY, "Play video")
             };
-            icon_ghost_button(markup, label, move || {
+            icon_ghost_button_named(markup, label, format!("{label} {file_label}"), move || {
                 actions::toggle_play(&path);
             })
         }))
@@ -2251,9 +2266,9 @@ fn member_actions(
 }
 
 /// Where one copy stands, as the control that changes it: the keeper's
-/// "Keeping" badge, a protected copy's "Protected", or the tick that reads
-/// "Delete" / "Keep too". The results list and the compare view both show
-/// it, so a copy reads the same wherever it is decided.
+/// "Keeping" badge, a protected copy's "Protected", or the "Delete"
+/// checkbox. The results list and the compare view both show it, so a copy
+/// reads the same wherever it is decided.
 pub(crate) fn decision_mark(member: &GroupMember, mark: Mark) -> View {
     let Mark {
         keep,
@@ -2279,7 +2294,7 @@ pub(crate) fn decision_mark(member: &GroupMember, mark: Mark) -> View {
             .child(caption(reason.map(|r| r.to_string()).unwrap_or_default()))
     } else {
         tick(
-            if checked { "Delete" } else { "Keep too" },
+            member_name(member),
             decision(keep, checked),
             soak,
             move || actions::toggle_selected(&toggle_path),
@@ -2290,11 +2305,19 @@ pub(crate) fn decision_mark(member: &GroupMember, mark: Mark) -> View {
 /// "Keep this one instead": makes this copy the group's keeper and puts the
 /// retiring keeper on the delete list.
 pub(crate) fn keep_instead_button(group_index: usize, path: &Path) -> View {
+    let name = path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
     let path = path.to_path_buf();
     view()
-        .child(quiet_button("Keep this one instead", move || {
-            actions::set_keeper(group_index, &path);
-        }))
+        .child(quiet_button_named(
+            "Keep this one instead",
+            format!("Keep {name} instead"),
+            move || {
+                actions::set_keeper(group_index, &path);
+            },
+        ))
         .tooltip(hint(
             "Keep this copy instead of the current keeper; the retiring keeper is marked to delete",
         ))
@@ -2315,9 +2338,9 @@ fn mode_workspace() -> View {
                 .child(mode_header())
                 .child(dynamic(mode_actions)),
         )
-        // Acting on the last findings lifts them off the paper, as a
+        // Acting on the last findings dissolves them through the liquid field, as a
         // duplicate clean-up does; a restore is not an ending.
-        .child(ink_lift(
+        .child(settle_transition(
             || {
                 app().with(|s| {
                     s.findings_done

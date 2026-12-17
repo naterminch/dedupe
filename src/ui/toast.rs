@@ -10,11 +10,12 @@ use nsh_base::{
     Anchor, ToastManager, ToastMotion, ToastOptions, ToastStackState, ToastTransitionStatus, toast,
     toast_stack,
 };
+use nsh_core::element::BorderCurve;
 use nsh_core::prelude::*;
 use nsh_core::time::now;
 
-use crate::ui::palette::{colors, radius, space, text};
-use crate::ui::widgets::{motion, timing};
+use crate::ui::palette::{colors, glass, radius, space, text};
+use crate::ui::widgets::{float_shadow, motion, timing};
 
 /// How long a toast stays on screen before it dismisses itself.
 const TOAST_TIMEOUT: Duration = Duration::from_secs(6);
@@ -112,30 +113,59 @@ pub(crate) fn toast_layer() -> impl IntoElement {
                                 }
                             })
                             .rounded(px(radius::CARD))
+                            .border_curve(BorderCurve::Continuous)
                             .px(px(space::LG))
                             .py(px(space::MD))
-                            .bg(colors::CARD)
+                            .bg(colors::FLOATING)
                             .border_1()
                             .border_color(if error {
                                 colors::DANGER
                             } else {
-                                colors::BORDER
+                                colors::CONTROL_BORDER
                             })
-                            // A toast floats over the page, so it is one of
-                            // the few surfaces that casts a shadow.
-                            .shadow_md()
+                            .backdrop_blur(px(glass::FLOAT_BLUR))
+                            .backdrop_saturate(glass::FLOAT_SATURATE)
+                            .glass_effect(nsh_core::GlassEffect::Regular)
+                            .glass_tint_color(Some(colors::GLASS_TINT))
+                            // A toast floats over the page, so it shares the
+                            // floating glass shadow.
+                            .shadow(float_shadow())
                             .transition_all()
                             .duration(motion(timing::SLOW))
                             .starting_class("translate-y-3 opacity-0")
                             .ending_class("opacity-0")
                             .child(
-                                text(move || message.clone())
-                                    .text_size(px(text::BODY))
-                                    .text_color(if error {
-                                        colors::DANGER_TEXT
+                                view()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap(px(space::SM))
+                                    .child(if error {
+                                        view()
+                                            .size(px(20.0))
+                                            .flex_shrink_0()
+                                            .items_center()
+                                            .justify_center()
+                                            .rounded_full()
+                                            .bg(colors::DANGER)
+                                            .child(
+                                                text("!")
+                                                    .text_size(px(text::CAPTION))
+                                                    .font_weight(FontWeight::BOLD)
+                                                    .text_color(colors::ON_DANGER),
+                                            )
                                     } else {
-                                        colors::TEXT
-                                    }),
+                                        view()
+                                    })
+                                    .child(
+                                        text(move || message.clone())
+                                            .flex_1()
+                                            .text_size(px(text::BODY))
+                                            .text_color(if error {
+                                                colors::DANGER_TEXT
+                                            } else {
+                                                colors::TEXT
+                                            }),
+                                    ),
                             )
                     },
                 )),

@@ -1,13 +1,11 @@
-//! Design tokens: washi and sumi, light and dark.
+//! Design tokens: Liquid Glass, light and dark.
 //!
-//! The window is a sheet of unbleached paper (kinari) with real fibre grain;
-//! cards are lighter sheets laid on it, text and the primary action are sumi
-//! ink. One hue, shu vermilion — the colour of a hanko seal — goes on the
-//! figure a screen answers with, the seal, the keyboard's focus and
-//! destruction. The decision pair is earth: matcha on the copy a group keeps,
-//! kuchiba ochre on a copy ticked to go. Surfaces are flat paper: one soft
-//! edge, never a shadow (only what floats — a menu, a dialog, a toast — casts
-//! one).
+//! The window is a luminous ambient canvas — soft pools of colour drifting
+//! behind frosted glass. Every surface is translucent glass: a tinted sheet
+//! with a bright specular edge and a deep, quiet shadow. Text is high-contrast
+//! ink, and a single system blue carries the answer figure, focus and the main
+//! action. Decisions keep their own hues: green for the copy a group keeps,
+//! amber for a copy ticked to go, red for destruction.
 
 use nsh_core::element::{AdaptiveColor, Rgba};
 
@@ -31,98 +29,134 @@ const fn tone(light: Rgba, dark: Rgba) -> AdaptiveColor {
 pub(crate) mod colors {
     use super::{AdaptiveColor, Rgba, rgba, tone};
 
-    /// The window ground: kinari, unbleached paper, under the fibre grain;
-    /// at night the warm black of an inkstone.
+    /// The ambient ground behind the glass: a cool pearl wash in light,
+    /// midnight blue-black in dark. The live backdrop shader paints colour
+    /// over it.
     pub(crate) const BACKGROUND: AdaptiveColor =
-        tone(rgba(0xf2, 0xec, 0xe0, 255), rgba(0x16, 0x15, 0x13, 255));
-    /// The folder pane and the settings nav: the page's own paper, so the
-    /// chrome recedes and only a rule separates it from the work.
-    pub(crate) const SIDEBAR: AdaptiveColor = BACKGROUND;
-    /// Cards, dialogs, menus and text fields: a lighter sheet (shiro washi)
-    /// laid on the ground.
-    pub(crate) const CARD: AdaptiveColor =
-        tone(rgba(0xfb, 0xf8, 0xf1, 255), rgba(0x1e, 0x1c, 0x19, 255));
+        tone(rgba(0xdf, 0xe9, 0xf8, 255), rgba(0x06, 0x0b, 0x1c, 255));
+    /// The ground's linear gradient underneath the shader, so a machine
+    /// without the GPU shader still gets a soft colour field.
+    pub(crate) const BACKGROUND_A: AdaptiveColor =
+        tone(rgba(0xd4, 0xe6, 0xff, 255), rgba(0x08, 0x1a, 0x3d, 255));
+    pub(crate) const BACKGROUND_B: AdaptiveColor =
+        tone(rgba(0xf2, 0xdf, 0xf6, 255), rgba(0x21, 0x0f, 0x46, 255));
+    pub(crate) const BACKGROUND_C: AdaptiveColor =
+        tone(rgba(0xd6, 0xf4, 0xee, 255), rgba(0x07, 0x34, 0x47, 255));
+    /// The folder pane and settings nav: a floating glass sheet of its own.
+    pub(crate) const SIDEBAR: AdaptiveColor =
+        tone(rgba(255, 255, 255, 92), rgba(255, 255, 255, 18));
+    /// Cards, dialogs, menus and text fields: the primary frosted glass sheet.
+    pub(crate) const CARD: AdaptiveColor = tone(rgba(255, 255, 255, 120), rgba(30, 40, 68, 112));
     /// A surface that sits on a card or the ground: member tiles, secondary
-    /// buttons, a hovered row.
-    pub(crate) const PANE: AdaptiveColor =
-        tone(rgba(0xec, 0xe5, 0xd7, 255), rgba(0x27, 0x24, 0x21, 255));
+    /// fills, a hovered row.
+    pub(crate) const PANE: AdaptiveColor = tone(rgba(255, 255, 255, 84), rgba(255, 255, 255, 20));
     /// One step above a pane: its hover, and the active navigation pill.
     pub(crate) const ELEVATED: AdaptiveColor =
-        tone(rgba(0xe3, 0xda, 0xca, 255), rgba(0x31, 0x2d, 0x29, 255));
-    /// Tracks: the segmented control's groove, the progress bar's rail,
-    /// preview boxes before their image lands.
-    pub(crate) const INSET: AdaptiveColor =
-        tone(rgba(0xe8, 0xe1, 0xd3, 255), rgba(0x12, 0x11, 0x10, 255));
-    /// Card edges and outlines: the deckle of a sheet, one soft line.
-    pub(crate) const BORDER: AdaptiveColor =
-        tone(rgba(0xe0, 0xd7, 0xc7, 255), rgba(0x2e, 0x2a, 0x26, 255));
-    /// Rules inside a card, one step lighter than its edge, so a row reads
-    /// as part of the sheet and not as a second box.
-    pub(crate) const HAIRLINE: AdaptiveColor =
-        tone(rgba(0x3a, 0x2c, 0x18, 18), rgba(0xff, 0xf4, 0xe0, 16));
-    /// The outline of a field or a select trigger: one step darker than a
-    /// card edge, so an input reads as something to write into.
+        tone(rgba(255, 255, 255, 148), rgba(255, 255, 255, 40));
+    /// Tracks: the segmented control's groove, the progress rail, empty
+    /// preview boxes.
+    pub(crate) const INSET: AdaptiveColor = tone(rgba(15, 30, 66, 24), rgba(0, 0, 0, 72));
+    /// Glass sheet outlines: a cool hairline in light (the inset specular
+    /// highlight in `rest_shadow` supplies the bright rim) and a pale rim in
+    /// dark.
+    pub(crate) const BORDER: AdaptiveColor = tone(rgba(30, 45, 80, 46), rgba(255, 255, 255, 48));
+    /// Rules inside a card, softened so rows read as one sheet.
+    pub(crate) const HAIRLINE: AdaptiveColor = tone(rgba(15, 30, 66, 26), rgba(255, 255, 255, 24));
+    /// The outline of a field or select trigger: a firmer edge than a sheet,
+    /// so empty inputs and off switches still have a visible boundary.
     pub(crate) const CONTROL_BORDER: AdaptiveColor =
-        tone(rgba(0xcf, 0xc4, 0xb1, 255), rgba(0x42, 0x3c, 0x36, 255));
-    /// Sumi: the reading ink.
+        tone(rgba(30, 45, 80, 96), rgba(255, 255, 255, 72));
+    /// Reading ink: deep navy in light, near-white in dark.
     pub(crate) const TEXT: AdaptiveColor =
-        tone(rgba(0x1f, 0x1c, 0x18, 255), rgba(0xed, 0xe6, 0xd8, 255));
-    /// Diluted ink for secondary copy. 5.2:1 on the ground and 5.6:1 on a
-    /// card in light; 6.8:1 on the dark ground.
+        tone(rgba(0x0b, 0x12, 0x24, 255), rgba(0xf5, 0xf8, 255, 255));
+    /// Secondary copy. The ambient canvas is normalised so this stays above
+    /// 4.5:1 on both appearances; glass cards lift it further.
     pub(crate) const MUTED: AdaptiveColor =
-        tone(rgba(0x6a, 0x62, 0x57, 255), rgba(0xa6, 0x9d, 0x8f, 255));
-    /// The one action that moves the work forward: sumi in light, paper in
-    /// dark. The chrome carries no hue.
-    pub(crate) const PRIMARY: AdaptiveColor = TEXT;
+        tone(rgba(0x45, 0x50, 0x6a, 255), rgba(0xb3, 0xbe, 0xd6, 255));
+    /// Primary action fill: system blue, dark enough for white labels and
+    /// bright enough for icons on dark glass.
+    pub(crate) const PRIMARY: AdaptiveColor =
+        tone(rgba(0x00, 0x66, 0xd6, 255), rgba(0x0a, 0x84, 0xff, 255));
+    /// The top and bottom of the primary glass gradient. Both ends carry
+    /// white labels at 4.5:1 or better in light and dark; the specular rim
+    /// and blue glow keep the button luminous without washing out its copy.
+    pub(crate) const PRIMARY_TOP: AdaptiveColor =
+        tone(rgba(0x1d, 0x74, 0xdc, 255), rgba(0x22, 0x70, 0xd2, 255));
+    pub(crate) const PRIMARY_BOTTOM: AdaptiveColor =
+        tone(rgba(0x00, 0x5f, 0xc9, 255), rgba(0x0a, 0x63, 0xcf, 255));
     /// The label on [`PRIMARY`].
     pub(crate) const ON_PRIMARY: AdaptiveColor =
-        tone(rgba(0xfb, 0xf8, 0xf1, 255), rgba(0x16, 0x15, 0x13, 255));
-    /// Shu vermilion, the hanko's red: the screen's answer figure, the seal
-    /// and the keyboard's focus ring. 4.7:1 on a light card, 5:1 on the
-    /// dark one.
+        tone(rgba(255, 255, 255, 255), rgba(255, 255, 255, 255));
+    /// The accent: the screen's answer figure, the keyboard focus ring and
+    /// luminous selection marks.
     pub(crate) const ACCENT: AdaptiveColor =
-        tone(rgba(0xc8, 0x3e, 0x2b, 255), rgba(0xe5, 0x65, 0x4f, 255));
-    /// What is printed on a seal's vermilion: the paper itself.
+        tone(rgba(0x00, 0x66, 0xd6, 255), rgba(0x4d, 0xa9, 0xff, 255));
+    /// What is printed on an accent fill.
     pub(crate) const ON_ACCENT: AdaptiveColor =
-        tone(rgba(0xfb, 0xf8, 0xf1, 255), rgba(0x16, 0x15, 0x13, 255));
-    /// The keeper of a group: its edge and its mark. Matcha, so "this copy
-    /// stays" can never be read as "this copy is ticked".
+        tone(rgba(255, 255, 255, 255), rgba(255, 255, 255, 255));
+    /// The keeper of a group: a luminous green edge and mark.
     pub(crate) const KEEP: AdaptiveColor =
-        tone(rgba(0x3c, 0x6e, 0x47, 255), rgba(0x8c, 0xc4, 0x9a, 255));
-    /// The pale backing of a keeper's badge; words on it take [`KEEP_INK`].
-    pub(crate) const KEEP_WASH: AdaptiveColor =
-        tone(rgba(0xe0, 0xea, 0xdb, 255), rgba(0x1d, 0x2a, 0x20, 255));
+        tone(rgba(0x18, 0xa5, 0x58, 255), rgba(0x3d, 0xd6, 0x8a, 255));
+    /// The pale glass backing of a keeper's badge; words take [`KEEP_INK`].
+    pub(crate) const KEEP_WASH: AdaptiveColor = tone(rgba(48, 209, 88, 44), rgba(74, 222, 128, 40));
     pub(crate) const KEEP_INK: AdaptiveColor =
-        tone(rgba(0x24, 0x50, 0x2f, 255), rgba(0xb5, 0xe0, 0xbe, 255));
-    /// A copy ticked to go: kuchiba, fallen-leaf ochre, on its edge and mark.
+        tone(rgba(0x0b, 0x64, 0x36, 255), rgba(0xa7, 0xf3, 0xc4, 255));
+    /// A copy ticked to go: amber on its edge and mark.
     pub(crate) const SELECT: AdaptiveColor =
-        tone(rgba(0xa8, 0x6a, 0x12, 255), rgba(0xe3, 0xa5, 0x4e, 255));
+        tone(rgba(0xff, 0x95, 0x00, 255), rgba(0xff, 0xb3, 0x40, 255));
     pub(crate) const SELECT_WASH: AdaptiveColor =
-        tone(rgba(0xf4, 0xe5, 0xc9, 255), rgba(0x33, 0x27, 0x0f, 255));
+        tone(rgba(255, 159, 10, 42), rgba(255, 179, 64, 42));
     pub(crate) const SELECT_INK: AdaptiveColor =
-        tone(rgba(0x6e, 0x45, 0x08, 255), rgba(0xf2, 0xcc, 0x8a, 255));
+        tone(rgba(0x8a, 0x4f, 0x00, 255), rgba(0xff, 0xd6, 0x99, 255));
+    /// A glyph drawn on the solid amber tick fill: dark brown reads on both
+    /// the light and dark amber.
+    pub(crate) const ON_SELECT: AdaptiveColor =
+        tone(rgba(0x3a, 0x22, 0x00, 255), rgba(0x3a, 0x22, 0x00, 255));
     /// Error borders and marks. Not text: see [`DANGER_TEXT`].
-    pub(crate) const DANGER: AdaptiveColor = ACCENT;
-    /// The fill of a destructive action — the seal pressed — with a paper
-    /// label either way (5.9:1).
-    pub(crate) const DANGER_SURFACE: AdaptiveColor =
-        tone(rgba(0xb8, 0x36, 0x1f, 255), rgba(0xb8, 0x36, 0x1f, 255));
+    pub(crate) const DANGER: AdaptiveColor =
+        tone(rgba(0xff, 0x3b, 0x30, 255), rgba(0xff, 0x69, 0x61, 255));
+    /// Destructive glass gradient; both ends keep white labels at 4.5:1+.
+    pub(crate) const DANGER_TOP: AdaptiveColor =
+        tone(rgba(0xd9, 0x30, 0x25, 255), rgba(0xd9, 0x2d, 0x24, 255));
+    pub(crate) const DANGER_BOTTOM: AdaptiveColor =
+        tone(rgba(0xb9, 0x1c, 0x14, 255), rgba(0xb3, 0x22, 0x1a, 255));
     /// The label on [`DANGER_SURFACE`].
     pub(crate) const ON_DANGER: AdaptiveColor =
-        tone(rgba(0xfb, 0xf8, 0xf1, 255), rgba(0xfb, 0xf8, 0xf1, 255));
+        tone(rgba(255, 255, 255, 255), rgba(255, 255, 255, 255));
     /// Error copy on a plain surface.
     pub(crate) const DANGER_TEXT: AdaptiveColor =
-        tone(rgba(0xa8, 0x30, 0x1e, 255), rgba(0xf0, 0x84, 0x70, 255));
-    /// The veil behind a dialog: a wash of ink that dims the app without
-    /// hiding it.
-    pub(crate) const SCRIM: AdaptiveColor =
-        tone(rgba(0x1f, 0x1c, 0x18, 64), rgba(0x00, 0x00, 0x00, 150));
+        tone(rgba(0xa5, 0x17, 0x17, 255), rgba(0xff, 0x8a, 0x80, 255));
+    /// The veil behind a dialog: a dim, bluish glass scrim.
+    pub(crate) const SCRIM: AdaptiveColor = tone(rgba(8, 14, 30, 76), rgba(0x00, 0x00, 0x00, 160));
+    /// A thinned glass tint for text fields and inset controls.
+    pub(crate) const FIELD: AdaptiveColor = tone(rgba(255, 255, 255, 96), rgba(8, 16, 38, 84));
+    /// A denser glass tint for floating surfaces: dialogs, menus, popups.
+    pub(crate) const FLOATING: AdaptiveColor =
+        tone(rgba(255, 255, 255, 156), rgba(24, 32, 56, 164));
+    /// The native glass material's tint, laid over what is behind it.
+    pub(crate) const GLASS_TINT: AdaptiveColor =
+        tone(rgba(255, 255, 255, 20), rgba(92, 150, 255, 16));
+    /// A dark capsule laid over arbitrary media (a compare zoom readout), so
+    /// its light words keep their contrast whatever the picture behind is.
+    pub(crate) const OVERLAY: AdaptiveColor = tone(rgba(8, 14, 30, 204), rgba(8, 14, 30, 212));
+    pub(crate) const ON_OVERLAY: AdaptiveColor =
+        tone(rgba(255, 255, 255, 255), rgba(255, 255, 255, 255));
 
-    /// A traditional dye for a category of thing — a file's kind, a cleanup
-    /// finding's kind — never for a state or an action: the chrome stays sumi,
-    /// the decisions stay matcha and kuchiba, and vermilion stays the answer's.
-    /// A dye is a pale wash behind a tag and the deep ink its words take
-    /// (6.7:1 or more either way, both appearances).
+    /// Soft dark shadows under glass sheets (fixed alpha: they read well over
+    /// both light and dark canvases).
+    pub(crate) const SHADOW_REST: Rgba = rgba(10, 20, 48, 34);
+    pub(crate) const SHADOW_FLOAT: Rgba = rgba(6, 12, 34, 68);
+    pub(crate) const SHADOW_BUTTON: Rgba = rgba(10, 20, 48, 26);
+    /// Blue glow under a primary glass action.
+    pub(crate) const SHADOW_ACCENT: Rgba = rgba(0, 112, 255, 58);
+    /// Red glow under a destructive glass action.
+    pub(crate) const SHADOW_DANGER: Rgba = rgba(230, 40, 32, 66);
+    /// A subtle white specular highlight along the top inner edge.
+    pub(crate) const SPECULAR: Rgba = rgba(255, 255, 255, 128);
+
+    /// A luminous dye for a category of thing — a file's kind, a cleanup
+    /// finding's kind — never for a state or an action. A wash behind a tag
+    /// and the deep ink its words take.
     #[derive(Debug, Clone, Copy)]
     pub(crate) struct Dye {
         pub(crate) wash: AdaptiveColor,
@@ -136,40 +170,54 @@ pub(crate) mod colors {
         }
     }
 
-    /// Ai, indigo: documents, and the largest files.
+    /// Blue: documents, and the largest files.
     pub(crate) const AI: Dye = dye(
-        (rgba(0xdf, 0xe5, 0xee, 255), rgba(0x1a, 0x21, 0x30, 255)),
-        (rgba(0x22, 0x38, 0x5e, 255), rgba(0xae, 0xbf, 0xdc, 255)),
+        (rgba(70, 130, 255, 46), rgba(90, 150, 255, 38)),
+        (rgba(0x17, 0x46, 0xa2, 255), rgba(0xb3, 0xd1, 255, 255)),
     );
-    /// Fuji, wisteria: video, and files that are damaged or mislabelled.
+    /// Violet: video, and files that are damaged or mislabelled.
     pub(crate) const FUJI: Dye = dye(
-        (rgba(0xe8, 0xe1, 0xee, 255), rgba(0x25, 0x1f, 0x2d, 255)),
-        (rgba(0x4f, 0x3a, 0x6b, 255), rgba(0xcd, 0xb9, 0xe3, 255)),
+        (rgba(150, 100, 255, 48), rgba(170, 120, 255, 42)),
+        (rgba(0x5b, 0x32, 0xb8, 255), rgba(0xd8, 0xc2, 255, 255)),
     );
-    /// Yamabuki, kerria gold: audio. Kept clear of kuchiba's brown so a tag
-    /// never reads as a copy ticked to go.
+    /// Gold: audio. Kept clear of amber's brown so a tag never reads as a
+    /// copy ticked to go.
     pub(crate) const YAMABUKI: Dye = dye(
-        (rgba(0xf5, 0xeb, 0xc2, 255), rgba(0x2c, 0x26, 0x0f, 255)),
-        (rgba(0x5f, 0x4b, 0x00, 255), rgba(0xec, 0xd4, 0x86, 255)),
+        (rgba(255, 200, 40, 58), rgba(255, 210, 70, 42)),
+        (rgba(0x7a, 0x55, 0x00, 255), rgba(0xff, 0xe2, 0x8a, 255)),
     );
-    /// Sabi-asagi, rusted pale teal: archives, and leftover temp files.
+    /// Teal: archives, and leftover temp files.
     pub(crate) const ASAGI: Dye = dye(
-        (rgba(0xd9, 0xe9, 0xe6, 255), rgba(0x16, 0x26, 0x2a, 255)),
-        (rgba(0x1f, 0x54, 0x50, 255), rgba(0x9f, 0xd3, 0xcc, 255)),
+        (rgba(30, 190, 180, 44), rgba(60, 210, 200, 38)),
+        (rgba(0x0c, 0x5f, 0x5a, 255), rgba(0x9e, 0xec, 0xe5, 255)),
     );
-    /// Sakura, cherry: photos, and the metadata photos carry.
+    /// Pink: photos, and the metadata photos carry.
     pub(crate) const SAKURA: Dye = dye(
-        (rgba(0xf3, 0xe0, 0xe2, 255), rgba(0x2e, 0x1c, 0x20, 255)),
-        (rgba(0x7a, 0x34, 0x46, 255), rgba(0xeb, 0xb3, 0xbe, 255)),
+        (rgba(255, 100, 150, 44), rgba(255, 120, 170, 38)),
+        (rgba(0x9b, 0x29, 0x4f, 255), rgba(0xff, 0xb8, 0xd0, 255)),
     );
-    /// Nezumi, mouse grey: anything else, and what holds nothing at all.
+    /// Cool grey: anything else, and what holds nothing at all.
     pub(crate) const NEZUMI: Dye = dye(
-        (rgba(0xe6, 0xe1, 0xd8, 255), rgba(0x24, 0x22, 0x1f, 255)),
-        (rgba(0x4f, 0x4a, 0x43, 255), rgba(0xc2, 0xba, 0xae, 255)),
+        (rgba(120, 130, 150, 46), rgba(150, 165, 190, 36)),
+        (rgba(0x3f, 0x47, 0x59, 255), rgba(0xcb, 0xd5, 0xe8, 255)),
     );
 }
 
-/// The type scale: five steps, 12/14/16/26/36. Text is set in points and the
+/// Material tiers: one blur and saturation pair per kind of glass surface,
+/// so sheets, floating panes and controls stay in one family.
+pub(crate) mod glass {
+    /// Sheets on the canvas: cards, side panes, the status capsule.
+    pub(crate) const SHEET_BLUR: f32 = 26.0;
+    pub(crate) const SHEET_SATURATE: f32 = 1.55;
+    /// Surfaces above the page: dialogs, menus, tooltips, toasts, drop sheet.
+    pub(crate) const FLOAT_BLUR: f32 = 30.0;
+    pub(crate) const FLOAT_SATURATE: f32 = 1.6;
+    /// Controls: buttons, fields, select triggers, rail slots.
+    pub(crate) const CONTROL_BLUR: f32 = 16.0;
+    pub(crate) const CONTROL_SATURATE: f32 = 1.45;
+}
+
+/// The type scale: five steps, 12/14/16/28/40. Text is set in points and the
 /// engine applies the user's text size to all of it.
 pub(crate) mod text {
     /// Meta: paths, counts, hints, badges.
@@ -179,10 +227,9 @@ pub(crate) mod text {
     /// Card and section titles, the wordmark.
     pub(crate) const TITLE: f32 = 16.0;
     /// The page title (one per screen).
-    pub(crate) const HEADING: f32 = 26.0;
-    /// The screen's answer figure, and nothing else: large and light, the
-    /// way a brush number sits on a page.
-    pub(crate) const FIGURE: f32 = 36.0;
+    pub(crate) const HEADING: f32 = 28.0;
+    /// The screen's answer figure, and nothing else.
+    pub(crate) const FIGURE: f32 = 40.0;
 }
 
 /// The face, bundled in `assets/fonts` (Inter, four weights) and registered
@@ -191,17 +238,17 @@ pub(crate) mod faces {
     pub(crate) const SANS: &str = "Inter";
 }
 
-/// Corner radii: paper is cut nearly square. Sheets take 6, the controls on
-/// them 4, so nested curves step down instead of competing.
+/// Corner radii: liquid glass floats in soft, generous curves. Sheets take
+/// 24, controls 16 (a pill at 32 pt), and anything inset inside them 10, so
+/// nested curves stay concentric.
 pub(crate) mod radius {
     /// Cards, dialogs, menus, toasts, preview tiles.
-    pub(crate) const CARD: f32 = 6.0;
+    pub(crate) const CARD: f32 = 24.0;
     /// Buttons, fields, rows, badges.
-    pub(crate) const CONTROL: f32 = 4.0;
-    /// A surface inset 2–4 pt inside a card or a control: a segment in its
-    /// groove, a group header's hover, a preview inside its tile. Keeps the
-    /// two curves concentric.
-    pub(crate) const INSET: f32 = 2.0;
+    pub(crate) const CONTROL: f32 = 16.0;
+    /// A surface inset inside a card or control: a segment in its groove, a
+    /// preview inside its tile.
+    pub(crate) const INSET: f32 = 10.0;
 }
 
 /// Spacing scale, the relationships the guide names: optical correction,
@@ -216,7 +263,7 @@ pub(crate) mod space {
     pub(crate) const LG: f32 = 16.0;
     pub(crate) const XL: f32 = 24.0;
     pub(crate) const XXL: f32 = 32.0;
-    pub(crate) const MA: f32 = 48.0;
+    pub(crate) const MA: f32 = 32.0;
 }
 
 /// Control frames, in points: every button, field, select and segmented

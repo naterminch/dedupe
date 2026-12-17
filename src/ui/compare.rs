@@ -925,7 +925,7 @@ fn picture_viewer(
                             String::new()
                         }
                     },
-                    BadgeTone::Raised,
+                    BadgeTone::Overlay,
                 ))
                 .tooltip(hint(
                     "How large this copy is shown: 100% is pixel for pixel",
