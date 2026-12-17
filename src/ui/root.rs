@@ -16,8 +16,8 @@ use crate::ui::palette::space;
 use crate::ui::state::{AppView, app, scan_status};
 use crate::ui::update::{self, UpdatePhase};
 use crate::ui::widgets::{
-    RAIL_GAP, RAIL_PAD, caption, drop_sheet, entering, ground, icon_ghost_button, icons,
-    move_rail_marker, quiet_button, rail_button, rail_marker, status_strip, theme_dissolve,
+    RAIL_GAP, RAIL_PAD, caption, card, drop_sheet, entering, ground, icon_ghost_button, icons,
+    move_rail_marker, quiet_button, rail_button, rail_marker, status_strip, theme_wave,
 };
 use crate::ui::{actions, compare, history, results, settings, shell, toast};
 use crate::ui_helpers::counted;
@@ -72,7 +72,7 @@ fn AppShell() -> impl IntoElement {
     // A drag of folders over the window lays the drop sheet over the work.
     let dragging = signal(false);
     ground()
-        .flex_row()
+        .flex_col()
         .flex_1()
         .h_full()
         // Folders dropped from Explorer land in the scan list.
@@ -82,18 +82,37 @@ fn AppShell() -> impl IntoElement {
             dragging.set(false);
             actions::drop_folders(&event.uris);
         })
-        .child(nav_rail())
         .child(
             view()
-                .relative()
-                .flex_col()
+                .flex_row()
                 .flex_1()
-                .min_w(px(0.0))
-                .child(body())
-                .child(status_bar())
-                .child(drop_sheet(move || dragging.get())),
+                .min_h(px(0.0))
+                .w_full()
+                .p(px(space::MD))
+                .gap(px(space::MD))
+                .child(nav_rail())
+                .child(
+                    view()
+                        .relative()
+                        .flex_col()
+                        .flex_1()
+                        .min_w(px(0.0))
+                        .min_h(px(0.0))
+                        .child(body())
+                        .child(dynamic(|| {
+                            // The scan status line belongs to the workspace;
+                            // History and Settings own their whole page.
+                            let page = computed(|| app().with(|s| s.view));
+                            if page.get() == AppView::Main {
+                                status_bar()
+                            } else {
+                                view()
+                            }
+                        }))
+                        .child(drop_sheet(move || dragging.get())),
+                ),
         )
-        .child(theme_dissolve())
+        .child(theme_wave())
         // The compare view covers the work while a pair is open. Rebuilt only
         // when it opens or closes: stepping between pairs swaps its page.
         .child(dynamic(|| {
@@ -154,11 +173,10 @@ fn AppShell() -> impl IntoElement {
 /// The icon rail's width: a 36 pt slot with 10 pt either side.
 const RAIL_WIDTH: f32 = 56.0;
 
-/// The left icon rail, shared by every view. The active view carries a
-/// neutral grey pill, not an accent tint: selection is a place, not a
-/// state. Reacts to the view, so the active slot moves without a rebuild
-/// of the body; the vermilion marker outlives the slots' rebuilds, so it
-/// travels to the new slot instead of reappearing there.
+/// The left icon rail, shared by every view. The active view carries a blue
+/// glass pill; the glowing marker at the rail's edge travels to the new slot
+/// instead of reappearing there. Reacts to the view, so the active slot moves
+/// without a rebuild of the body.
 fn nav_rail() -> View {
     let slot_of = |view: AppView| match view {
         AppView::Main => 0,
@@ -181,8 +199,7 @@ fn nav_rail() -> View {
             if from != slot {
                 move_rail_marker(travel, from, slot);
             }
-            view()
-                .flex_col()
+            card()
                 .items_center()
                 .w(px(RAIL_WIDTH))
                 .h_full()
@@ -252,6 +269,7 @@ fn body() -> impl IntoElement {
                     .flex_1()
                     .h_full()
                     .min_w(px(0.0))
+                    .gap(px(space::MD))
                     .child(shell::sidebar())
                     .child(results::results())
                     .bind_motion(&enter),
@@ -259,19 +277,25 @@ fn body() -> impl IntoElement {
         }))
 }
 
-fn status_bar() -> impl IntoElement {
+fn status_bar() -> View {
     status_strip()
-        .child(caption(|| {
-            // A running scan's phase is what the line reports. It lives in the
-            // scan signal, so the status line follows a tick without the app
-            // signal changing under every other pane.
-            let phase = scan_status().with(|p| p.phase.clone());
-            if app().with(|s| s.scanning) && !phase.is_empty() {
-                phase
-            } else {
-                app().with(|s| s.status.clone())
-            }
-        }))
+        .child(
+            caption(|| {
+                // A running scan's phase is what the line reports. It lives in
+                // the scan signal, so the status line follows a tick without
+                // the app signal changing under every other pane.
+                let phase = scan_status().with(|p| p.phase.clone());
+                if app().with(|s| s.scanning) && !phase.is_empty() {
+                    phase
+                } else {
+                    app().with(|s| s.status.clone())
+                }
+            })
+            .role(AccessibilityRole::Status)
+            .flex_1()
+            .min_w(px(0.0))
+            .truncate(),
+        )
         .child(
             view()
                 .flex_row()

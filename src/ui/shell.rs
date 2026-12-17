@@ -39,7 +39,7 @@ const SIDEBAR_WIDTH: f32 = 264.0;
 
 /// About how many characters of a path fit a folder row's caption line at
 /// 12 pt in the pane's width; the front is cut beyond it.
-const FOLDER_PATH_CHARS: usize = 24;
+const FOLDER_PATH_CHARS: usize = 20;
 
 /// The left column of the main flow.
 pub(crate) fn sidebar() -> impl IntoElement {

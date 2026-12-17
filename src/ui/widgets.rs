@@ -6,7 +6,7 @@
 
 use std::cell::Cell;
 use std::rc::Rc;
-use std::sync::{Arc, LazyLock, OnceLock};
+use std::sync::{Arc, OnceLock};
 use std::thread::LocalKey;
 use std::time::Duration;
 
@@ -18,14 +18,15 @@ use nsh_base::{
     toolbar_group, tooltip,
 };
 use nsh_core::AccessibilityState;
+use nsh_core::GlassEffect;
 use nsh_core::element::{
-    BorderCurve, ImageSrc, Motion, MotionPreset, StyleRefinement, Video, input, shader_transition,
-    svg, video,
+    BorderCurve, ImageSrc, Motion, MotionPreset, StyleRefinement, Video, input, shader,
+    shader_transition, svg, video,
 };
 use nsh_core::prelude::*;
 use nsh_core::shader::{Shader, TransitionKey, UniformValue};
 
-use crate::ui::palette::{colors, faces, radius, size, space, text};
+use crate::ui::palette::{colors, faces, glass, radius, size, space, text};
 use crate::ui::state::app;
 
 /// Transition length for colour and transform changes.
@@ -72,6 +73,7 @@ pub(crate) fn fading_in() -> Motion {
 pub(crate) fn focus_ring(s: StyleRefinement) -> StyleRefinement {
     s.outline(px(size::FOCUS_RING))
         .outline_color(colors::ACCENT)
+        .outline_offset(px(space::XXS))
 }
 
 /// A wheel line: the unit nsh counts a mouse wheel notch's delta in.
@@ -235,8 +237,136 @@ impl ControlStates for ButtonElement {
     }
 }
 
-/// The one container: a lighter sheet of paper laid on the ground, one soft
-/// edge, no shadow and no tray around it.
+/// The soft layered shadow under a glass sheet sitting on the canvas.
+fn rest_shadow() -> Vec<BoxShadow> {
+    vec![
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(12.0),
+            blur: px(34.0),
+            spread: px(-8.0),
+            color: colors::SHADOW_REST.into(),
+            inset: false,
+        },
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(2.0),
+            blur: px(8.0),
+            spread: px(0.0),
+            color: colors::SHADOW_BUTTON.into(),
+            inset: false,
+        },
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(1.0),
+            blur: px(0.0),
+            spread: px(0.0),
+            color: colors::SPECULAR.into(),
+            inset: true,
+        },
+    ]
+}
+
+/// The deeper shadow under a glass surface that floats above the page: a
+/// dialog, a popup, a toast.
+pub(crate) fn float_shadow() -> Vec<BoxShadow> {
+    vec![
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(24.0),
+            blur: px(60.0),
+            spread: px(-10.0),
+            color: colors::SHADOW_FLOAT.into(),
+            inset: false,
+        },
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(4.0),
+            blur: px(14.0),
+            spread: px(0.0),
+            color: colors::SHADOW_BUTTON.into(),
+            inset: false,
+        },
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(1.0),
+            blur: px(0.0),
+            spread: px(0.0),
+            color: colors::SPECULAR.into(),
+            inset: true,
+        },
+    ]
+}
+
+/// The blue glow under a primary glass action.
+fn accent_glow() -> Vec<BoxShadow> {
+    vec![
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(6.0),
+            blur: px(18.0),
+            spread: px(-2.0),
+            color: colors::SHADOW_ACCENT.into(),
+            inset: false,
+        },
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(1.0),
+            blur: px(0.0),
+            spread: px(0.0),
+            color: colors::SPECULAR.into(),
+            inset: true,
+        },
+    ]
+}
+
+/// The red glow under a destructive glass action.
+fn danger_glow() -> Vec<BoxShadow> {
+    vec![
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(6.0),
+            blur: px(18.0),
+            spread: px(-2.0),
+            color: colors::SHADOW_DANGER.into(),
+            inset: false,
+        },
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(1.0),
+            blur: px(0.0),
+            spread: px(0.0),
+            color: colors::SPECULAR.into(),
+            inset: true,
+        },
+    ]
+}
+
+/// The light lift under a glass control: enough to separate it from the pane
+/// without turning every button into a floating card.
+fn control_shadow() -> Vec<BoxShadow> {
+    vec![
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(2.0),
+            blur: px(6.0),
+            spread: px(-1.0),
+            color: colors::SHADOW_BUTTON.into(),
+            inset: false,
+        },
+        BoxShadow {
+            offset_x: px(0.0),
+            offset_y: px(1.0),
+            blur: px(0.0),
+            spread: px(0.0),
+            color: colors::SPECULAR.into(),
+            inset: true,
+        },
+    ]
+}
+
+/// The one container: a frosted sheet of liquid glass floating on the
+/// ambient canvas, with a bright specular rim and a quiet shadow.
 pub(crate) fn card() -> View {
     view()
         .flex_col()
@@ -245,6 +375,11 @@ pub(crate) fn card() -> View {
         .border_color(colors::BORDER)
         .rounded(px(radius::CARD))
         .border_curve(BorderCurve::Continuous)
+        .backdrop_blur(px(glass::SHEET_BLUR))
+        .backdrop_saturate(glass::SHEET_SATURATE)
+        .glass_effect(GlassEffect::Regular)
+        .glass_tint_color(Some(colors::GLASS_TINT))
+        .shadow(rest_shadow())
 }
 
 /// The screen's title, one per screen. Screen readers hear it as a header.
@@ -253,8 +388,8 @@ pub(crate) fn card() -> View {
 pub(crate) fn heading(label: impl IntoReactive<SharedString>) -> Text {
     text(label)
         .text_size(px(text::HEADING))
-        .font_weight(FontWeight::MEDIUM)
-        .letter_spacing(px(-0.5))
+        .font_weight(FontWeight::SEMIBOLD)
+        .letter_spacing(px(-0.6))
         .text_color(colors::TEXT)
         .role(AccessibilityRole::Header)
 }
@@ -277,14 +412,13 @@ pub(crate) fn panel_title(label: impl IntoReactive<SharedString>) -> Text {
 }
 
 /// The figure a screen answers with: the space a delete gives back. The one
-/// hue, the largest number on the screen, set light the way a brush numeral
-/// sits on a page, digits of equal width so it does not jitter as the
-/// selection changes.
+/// hue, the largest and heaviest number on the screen, digits of equal width
+/// so it does not jitter as the selection changes.
 pub(crate) fn figure(label: impl IntoReactive<SharedString>) -> Text {
     text(label)
         .text_size(px(text::FIGURE))
-        .font_weight(FontWeight::LIGHT)
-        .letter_spacing(px(-0.8))
+        .font_weight(FontWeight::SEMIBOLD)
+        .letter_spacing(px(-1.0))
         .text_color(colors::ACCENT)
         .tabular_nums()
 }
@@ -294,6 +428,13 @@ pub(crate) fn caption(label: impl IntoReactive<SharedString>) -> Text {
     text(label)
         .text_size(px(text::CAPTION))
         .text_color(colors::MUTED)
+}
+
+/// An inline error line: the readable danger ink at caption size.
+pub(crate) fn error_caption(label: impl IntoReactive<SharedString>) -> Text {
+    text(label)
+        .text_size(px(text::CAPTION))
+        .text_color(colors::DANGER_TEXT)
 }
 
 /// Body-size copy in the secondary ink: a row's description, a form hint
@@ -347,6 +488,12 @@ fn action(
     on_press: impl Fn() + 'static,
 ) -> View {
     let ink = tone.ink();
+    let face = match tone {
+        Tone::Primary => GlassEffect::Regular.interactive(),
+        Tone::Secondary => GlassEffect::Regular.interactive(),
+        Tone::Ghost => GlassEffect::Clear.interactive(),
+        Tone::Danger => GlassEffect::Regular.interactive(),
+    };
     let mut press = button()
         .on_press(on_press)
         .flex_row()
@@ -356,14 +503,35 @@ fn action(
         .min_h(px(size::CONTROL))
         .px(px(space::MD))
         .rounded(px(radius::CONTROL))
+        .border_1()
+        .border_color(colors::BORDER)
+        .backdrop_blur(px(glass::CONTROL_BLUR))
+        .backdrop_saturate(glass::CONTROL_SATURATE)
+        .glass_effect(face)
+        .glass_tint_color(Some(colors::GLASS_TINT))
         .transition_colors()
         .duration(motion(timing::BASE))
         .ease_out();
     press = match tone {
-        Tone::Primary => press.bg(colors::PRIMARY).hover(|s| s.opacity(0.86)),
-        Tone::Secondary => press.bg(colors::PANE).hover(|s| s.bg(colors::ELEVATED)),
+        Tone::Primary => press
+            .bg_linear_to_br()
+            .gradient_from(colors::PRIMARY_TOP)
+            .gradient_to(colors::PRIMARY_BOTTOM)
+            .shadow(accent_glow())
+            // Darken slightly under the pointer; brightening would wash the
+            // white label out.
+            .hover(|s| s.brightness(0.96)),
+        Tone::Secondary => press
+            .bg(colors::PANE)
+            .shadow(control_shadow())
+            .hover(|s| s.bg(colors::ELEVATED)),
         Tone::Ghost => press.hover(|s| s.bg(colors::PANE)),
-        Tone::Danger => press.bg(colors::DANGER_SURFACE).hover(|s| s.opacity(0.9)),
+        Tone::Danger => press
+            .bg_linear_to_br()
+            .gradient_from(colors::DANGER_TOP)
+            .gradient_to(colors::DANGER_BOTTOM)
+            .shadow(danger_glow())
+            .hover(|s| s.brightness(0.96)),
     };
     if let Some(name) = name {
         press = press.accessibility_label(name);
@@ -430,27 +598,50 @@ pub(crate) fn quiet_button(
     label: impl IntoReactive<SharedString>,
     on_press: impl Fn() + 'static,
 ) -> View {
+    quiet_button_inner(label, None, on_press)
+}
+
+/// [`quiet_button`] with a contextual accessible name — "Keep photo.jpg too"
+/// rather than a row of identical "Keep too" buttons.
+pub(crate) fn quiet_button_named(
+    label: impl IntoReactive<SharedString>,
+    name: String,
+    on_press: impl Fn() + 'static,
+) -> View {
+    quiet_button_inner(label, Some(name), on_press)
+}
+
+fn quiet_button_inner(
+    label: impl IntoReactive<SharedString>,
+    name: Option<String>,
+    on_press: impl Fn() + 'static,
+) -> View {
+    let mut press = button()
+        .on_press(on_press)
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .min_h(px(size::COMPACT))
+        .px(px(space::SM))
+        .rounded(px(radius::CONTROL))
+        .bg(colors::PANE)
+        .border_1()
+        .border_color(colors::BORDER)
+        .transition_colors()
+        .duration(motion(timing::FAST))
+        .ease_out()
+        .hover(|s| s.bg(colors::ELEVATED))
+        .control_states();
+    if let Some(name) = name {
+        press = press.accessibility_label(name);
+    }
     view().flex_shrink_0().child(
-        button()
-            .on_press(on_press)
-            .flex_row()
-            .items_center()
-            .justify_center()
-            .min_h(px(size::COMPACT))
-            .px(px(space::SM))
-            .rounded(px(radius::CONTROL))
-            .bg(colors::PANE)
-            .transition_colors()
-            .duration(motion(timing::FAST))
-            .ease_out()
-            .hover(|s| s.bg(colors::ELEVATED))
-            .control_states()
-            .child(
-                text(label)
-                    .text_size(px(text::CAPTION))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(colors::TEXT),
-            ),
+        press.child(
+            text(label)
+                .text_size(px(text::CAPTION))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(colors::TEXT),
+        ),
     )
 }
 
@@ -508,22 +699,27 @@ pub(crate) fn toggle_switch(
                 })
                 .border_1()
                 .border_color(if checked {
-                    colors::PRIMARY
+                    colors::PRIMARY_TOP
                 } else {
                     colors::CONTROL_BORDER
                 })
+                .shadow(control_shadow())
         })
         .thumb_style(|s| {
             s.w(px(SWITCH_THUMB))
                 .h(px(SWITCH_THUMB))
                 .rounded_full()
-                .bg(if checked {
-                    colors::ON_PRIMARY
-                } else {
-                    colors::MUTED
-                })
+                .bg(colors::ON_PRIMARY)
+                .border_1()
+                .border_color(colors::BORDER)
+                .shadow(control_shadow())
         })
         .thumb_class("transition-transform checked:translate-x-4")
+        .hit_slop(EdgeInsets::all(px(space::MD)))
+        .hover(|s| s.opacity(0.94))
+        .active(|s| s.scale(0.96))
+        .focus_visible(focus_ring)
+        .disabled_style(|s| s.opacity(0.45))
 }
 
 /// A small tag: a state or a kind (Keep, Protected, a finding's kind). Pale
@@ -535,7 +731,9 @@ fn chip(
 ) -> View {
     chip_label(label, foreground)
         .bg(background)
-        .rounded(px(radius::CONTROL))
+        .border_1()
+        .border_color(colors::BORDER)
+        .rounded_full()
 }
 
 /// A chip's words at its padding, without a backing of their own.
@@ -588,13 +786,20 @@ pub(crate) fn field(
         .px(px(space::MD))
         .text_size(px(text::BODY))
         .text_color(colors::TEXT)
-        .bg(colors::CARD)
+        .bg(colors::FIELD)
         .border_1()
         .border_color(colors::CONTROL_BORDER)
         .rounded(px(radius::CONTROL))
+        .backdrop_blur(px(glass::CONTROL_BLUR))
+        .backdrop_saturate(glass::CONTROL_SATURATE)
+        .glass_effect(GlassEffect::Regular)
+        .glass_tint_color(Some(colors::GLASS_TINT))
+        .inset_shadow_xs()
+        .inset_shadow_color(colors::INSET)
         .transition_colors()
         .duration(motion(timing::BASE))
         .focus(|s| s.border_color(colors::ACCENT))
+        .focus_visible(focus_ring)
 }
 
 /// Icons, as inline SVG stroked with `currentColor`: one markup works in both
@@ -630,6 +835,7 @@ pub(crate) mod icons {
     pub(crate) const ARROW_RIGHT: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"m13 6 6 6-6 6\"/></svg>";
     pub(crate) const MINUS: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/></svg>";
     pub(crate) const PAUSE: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"6.5\" y=\"5.5\" width=\"4\" height=\"13\" rx=\"1\" fill=\"currentColor\" stroke=\"none\"/><rect x=\"13.5\" y=\"5.5\" width=\"4\" height=\"13\" rx=\"1\" fill=\"currentColor\" stroke=\"none\"/></svg>";
+    pub(crate) const CHECK: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m5 12.5 4.5 4.5L19 6.5\"/></svg>";
 }
 
 /// The app's own mark, embedded in the binary: a single-file install has no
@@ -693,7 +899,14 @@ pub(crate) fn icon_button(
                 .w(px(size::CONTROL))
                 .h(px(size::CONTROL))
                 .bg(colors::PANE)
+                .border_1()
+                .border_color(colors::BORDER)
+                .backdrop_blur(px(glass::CONTROL_BLUR))
+                .backdrop_saturate(glass::CONTROL_SATURATE)
+                .glass_effect(GlassEffect::Regular.interactive())
+                .glass_tint_color(Some(colors::GLASS_TINT))
                 .rounded(px(radius::CONTROL))
+                .shadow(control_shadow())
                 .transition_colors()
                 .duration(motion(timing::BASE))
                 .ease_out()
@@ -710,27 +923,47 @@ pub(crate) fn icon_ghost_button(
     label: &'static str,
     on_press: impl Fn() + 'static,
 ) -> View {
-    view()
-        .flex_col()
-        .child(
-            button()
-                .on_press(on_press)
-                .accessibility_label(label)
-                .flex_row()
-                .items_center()
-                .justify_center()
-                .w(px(size::COMPACT))
-                .h(px(size::COMPACT))
-                .rounded(px(radius::CONTROL))
-                .transition_colors()
-                .duration(motion(timing::BASE))
-                .ease_out()
-                .hover(|s| s.bg(colors::PANE))
-                .control_states()
-                .hit_slop(EdgeInsets::all(px(size::HIT_SLOP)))
-                .child(icon(markup, size::ICON, colors::MUTED)),
-        )
-        .tooltip(hint(label))
+    icon_ghost_button_inner(markup, label, None, on_press)
+}
+
+/// [`icon_ghost_button`] with a contextual accessible name (a playback button
+/// that names its clip, for instance).
+pub(crate) fn icon_ghost_button_named(
+    markup: &'static str,
+    label: &'static str,
+    name: String,
+    on_press: impl Fn() + 'static,
+) -> View {
+    icon_ghost_button_inner(markup, label, Some(name), on_press)
+}
+
+fn icon_ghost_button_inner(
+    markup: &'static str,
+    label: &'static str,
+    name: Option<String>,
+    on_press: impl Fn() + 'static,
+) -> View {
+    let mut press = button()
+        .on_press(on_press)
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .w(px(size::COMPACT))
+        .h(px(size::COMPACT))
+        .rounded(px(radius::CONTROL))
+        .transition_colors()
+        .duration(motion(timing::BASE))
+        .ease_out()
+        .hover(|s| s.bg(colors::PANE))
+        .control_states()
+        .hit_slop(EdgeInsets::all(px(size::HIT_SLOP)))
+        .child(icon(markup, size::ICON, colors::MUTED));
+    if let Some(name) = name {
+        press = press.accessibility_label(name);
+    } else {
+        press = press.accessibility_label(label);
+    }
+    view().flex_col().child(press).tooltip(hint(label))
 }
 
 // ---------------------------------------------------------------------------
@@ -801,49 +1034,53 @@ pub(crate) fn wordmark() -> impl IntoElement {
 }
 
 // ---------------------------------------------------------------------------
-// Brush marks: the running head's stroke, the seal and the ensō.
+// Luminous marks: the running head capsule, the settled badge and the progress ring.
 // ---------------------------------------------------------------------------
 
 /// Every face the app sets, embedded so a single-file install carries them.
 /// Registered once at bootstrap ([`crate::ui::actions::bootstrap`]).
-pub(crate) const FACES: [&[u8]; 4] = [
-    include_bytes!("../../assets/fonts/Inter-300.ttf"),
+pub(crate) const FACES: [&[u8]; 3] = [
     include_bytes!("../../assets/fonts/Inter-400.ttf"),
     include_bytes!("../../assets/fonts/Inter-500.ttf"),
     include_bytes!("../../assets/fonts/Inter-600.ttf"),
 ];
 
-/// A brush lands with a quick, decelerating touch: out-expo.
-const BRUSH: Easing = Easing::Bezier(0.16, 1.0, 0.3, 1.0);
+/// A quick, decelerating settle: out-expo.
+const EXPO_OUT: Easing = Easing::Bezier(0.16, 1.0, 0.3, 1.0);
 
-/// The running head's stroke, drawn down the margin: it grows from nothing
-/// to its length as it settles.
+/// The title capsule, drawn down the margin: it grows from nothing to its
+/// length as it settles.
 const STROKE_MS: f32 = 360.0;
 
-fn brush_stroke() -> MotionSpec {
-    MotionSpec::new(KeyframeTiming::new(STROKE_MS).easing(BRUSH))
+fn head_draw() -> MotionSpec {
+    MotionSpec::new(KeyframeTiming::new(STROKE_MS).easing(EXPO_OUT))
         .values(MotionChannel::ScaleY, [0.0, 1.0])
         .values(MotionChannel::TranslateY, [-space::SM, 0.0])
         .values(MotionChannel::Opacity, [0.0, 1.0])
 }
 
-/// The running head's stroke: as long as the title's capitals and set on
-/// them, so the page's title reads as marked in the margin.
+/// The title capsule: as tall as the title's capitals and set on them, so
+/// the page's title reads as marked in the margin.
 const HEAD_STROKE_H: f32 = 22.0;
 
-/// A page's running head: one vermilion brush stroke in the margin beside
-/// its title, drawn down as the page arrives. Decorative.
+/// A page's title mark: one luminous blue capsule in the margin beside its
+/// title, drawn down from the top as the page arrives. Decorative.
 fn head_stroke() -> View {
-    let stroke = nsh_core::element::motion().entering(brush_stroke());
+    let stroke = nsh_core::element::motion().entering(head_draw());
     view()
         .flex_shrink_0()
         .pt(px(space::XS + space::XXS))
         .accessibility_elements_hidden(true)
         .child(
             view()
-                .w(px(2.0))
+                .w(px(4.0))
                 .h(px(HEAD_STROKE_H))
-                .bg(colors::ACCENT)
+                .rounded_full()
+                .bg_linear_to_b()
+                .gradient_from(colors::PRIMARY_TOP)
+                .gradient_to(colors::PRIMARY_BOTTOM)
+                .shadow(accent_glow())
+                .origin_top()
                 .bind_motion(&stroke),
         )
 }
@@ -870,62 +1107,62 @@ pub(crate) fn title_block(title: Text, line: Text) -> View {
         )
 }
 
-/// The tick a settled seal carries, brushed in the paper's colour.
-const SEAL_TICK: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" \
+/// The tick a settled badge carries.
+const BADGE_TICK: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" \
 fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.6\" stroke-linecap=\"round\" \
 stroke-linejoin=\"round\"><path d=\"M6.2 12.8 10.4 16.8 18 7.4\"/></svg>";
 
-/// A round hanko seal: a vermilion disc pressed into the paper, its rim ring
-/// and tick left in the paper's own colour. Round, ringed and turned a few
-/// degrees, as a hand-pressed seal is — never mistaken for a checkbox.
+/// A round settled badge: a blue glass disc with a bright rim, an inner ring
+/// and a white tick. Round and ringed, so it never reads as a checkbox.
 /// Decorative: the card's title carries the meaning.
-fn seal(side: f32) -> View {
+fn badge_disc(side: f32) -> View {
     view()
         .size(px(side))
         .flex_shrink_0()
         .items_center()
         .justify_center()
-        .bg(colors::ACCENT)
         .rounded_full()
-        .rotate(deg(-6.0))
+        .bg_linear_to_br()
+        .gradient_from(colors::PRIMARY_TOP)
+        .gradient_to(colors::PRIMARY_BOTTOM)
+        .border_2()
+        .border_color(colors::BORDER)
+        .shadow(accent_glow())
         .accessibility_elements_hidden(true)
         .child(
             view()
-                .size(px(side - 2.0 * SEAL_RIM_INSET))
+                .size(px(side - 2.0 * BADGE_RIM_INSET))
                 .items_center()
                 .justify_center()
                 .rounded_full()
-                .border(px(1.5))
-                .border_color(colors::ON_ACCENT)
-                .child(icon(SEAL_TICK, side * 0.5, colors::ON_ACCENT)),
+                .border(px(1.0))
+                .border_color(colors::ON_ACCENT.opacity(0.45))
+                .child(icon(BADGE_TICK, side * 0.5, colors::ON_ACCENT)),
         )
 }
 
-/// How far inside a seal's edge its rim ring runs.
-const SEAL_RIM_INSET: f32 = 3.5;
+/// How far inside the badge's edge its rim ring runs.
+const BADGE_RIM_INSET: f32 = 3.5;
 
-/// The press: the seal comes down from above the paper (larger, a little
-/// more turned), meets it a touch past flat and settles. It waits for the
-/// card it marks to be inked in by the lift ([`ink_lift`]) first: the
-/// press lands as the last of the old page lets go.
-fn seal_press() -> MotionSpec {
+/// The press: the badge comes down from above (larger), meets the card a
+/// touch past flat and settles. It waits for the card it marks to arrive
+/// through the settle transition first, so the badge lands as the old page
+/// lets go.
+fn badge_press() -> MotionSpec {
     MotionSpec::new(
         KeyframeTiming::new(560.0)
-            .delay(INK_LIFT_MS * 0.8)
+            .delay(SETTLE_MS * 0.8)
             .easing(Easing::Bezier(0.2, 0.9, 0.3, 1.0)),
     )
     .values(MotionChannel::Opacity, [0.0, 1.0, 1.0])
-    .values(MotionChannel::Scale, [1.45, 0.94, 1.0])
-    .values(MotionChannel::Rotate, [-9.0, 1.0, 0.0])
+    .values(MotionChannel::Scale, [1.35, 0.94, 1.0])
 }
 
-/// [`seal`] arriving the way a seal is pressed. The press turns a wrapper,
-/// so the seal keeps its own resting angle underneath. As it meets the
-/// paper its ink spreads a little into the fibres around it: a faint
-/// vermilion ring that widens and fades, under the seal, once.
-pub(crate) fn pressed_seal(side: f32) -> View {
-    let press = nsh_core::element::motion().entering(seal_press());
-    let bleed = nsh_core::element::motion().entering(seal_bleed());
+/// [`badge_disc`] arriving with a soft press. A faint blue ring widens and fades
+/// under the badge once, like a ripple on glass.
+pub(crate) fn settled_badge(side: f32) -> View {
+    let press = nsh_core::element::motion().entering(badge_press());
+    let bleed = nsh_core::element::motion().entering(badge_ripple());
     view()
         .relative()
         .flex_shrink_0()
@@ -938,25 +1175,25 @@ pub(crate) fn pressed_seal(side: f32) -> View {
                 .rounded_full()
                 .border(px(1.5))
                 .border_color(colors::ACCENT)
-                .bg(colors::ACCENT.opacity(0.10))
+                .bg(colors::ACCENT.opacity(0.12))
                 .pointer_events(PointerEvents::None)
                 .accessibility_elements_hidden(true)
                 .bind_motion(&bleed),
         )
-        .child(view().child(seal(side)).bind_motion(&press))
+        .child(view().child(badge_disc(side)).bind_motion(&press))
 }
 
-/// When the press meets the paper: the middle of its three keyframes.
-const SEAL_CONTACT_MS: f32 = 280.0;
+/// When the press meets the card: the middle of its three keyframes.
+const BADGE_CONTACT_MS: f32 = 280.0;
 
-/// The seal's ink soaking outward from where it met the paper: it starts
-/// unseen under the seal, shows faintly as it leaves the seal's edge, and
-/// has gone by twice the seal's width. Reduce-motion: never shown.
-fn seal_bleed() -> MotionSpec {
+/// The ripple spreading outward from where the badge met the card: it starts
+/// unseen under the badge, shows faintly as it leaves the badge's edge, and
+/// has gone by twice the badge's width. Reduce-motion: never shown.
+fn badge_ripple() -> MotionSpec {
     MotionSpec::new(
         KeyframeTiming::new(680.0)
-            .delay(INK_LIFT_MS * 0.8 + SEAL_CONTACT_MS)
-            .easing(BRUSH),
+            .delay(SETTLE_MS * 0.8 + BADGE_CONTACT_MS)
+            .easing(EXPO_OUT),
     )
     .values(MotionChannel::Opacity, [0.0, 0.5, 0.0])
     .values(MotionChannel::Scale, [1.0, 1.4, 2.0])
@@ -979,15 +1216,15 @@ pub(crate) fn arriving(order: usize) -> Motion {
         MotionSpec::new(
             KeyframeTiming::new(320.0)
                 .delay(order * ARRIVAL_STAGGER_MS)
-                .easing(BRUSH),
+                .easing(EXPO_OUT),
         )
         .values(MotionChannel::Opacity, [0.0, 1.0])
         .values(MotionChannel::TranslateY, [space::MD, 0.0]),
     )
 }
 
-/// A fraction that runs from 0 to 1 over `ms`, frame by frame, in the
-/// brush's out-expo: a figure counting up to its value as it arrives. With
+/// A fraction that runs from 0 to 1 over `ms`, frame by frame, in the same
+/// out-expo: a figure counting up to its value as it arrives. With
 /// reduce-motion on it is 1 from the start.
 pub(crate) fn count_up(ms: f32) -> Signal<f32> {
     let ms = motion(ms)();
@@ -1016,23 +1253,23 @@ fn count_frame(fraction: Signal<f32>, start: Option<nsh_core::time::Instant>, ms
     });
 }
 
-/// How long a clean-up's ending takes to lift off the paper ([`ink_lift`]).
-const INK_LIFT_MS: f32 = 900.0;
+/// How long a clean-up's ending takes to dissolve into its outcome.
+const SETTLE_MS: f32 = 900.0;
 
-/// The ink-lift program: fibre-noise lets the old picture's ink go, dense
-/// ink first, then inks the new one in behind it (see the file's notes).
-const INK_LIFT: &str = include_str!("../../assets/shaders/ink_lift.wgsl");
+/// The settle program: the old list dissolves through a gently refracting
+/// liquid field while the outcome coalesces behind it (see the file's notes).
+const SETTLE_LIFT: &str = include_str!("../../assets/shaders/settle_lift.wgsl");
 
-/// A list whose ending lifts off the paper: when `settled` turns true — a
-/// clean-up has just gone through and the list now holds its outcome — the
-/// cards that were there let go of their ink along the paper's fibres, the
-/// ground's grain shows through, and the outcome is inked in behind them,
-/// before its seal presses down. Only that moment runs it: every other
-/// change of the list (and `settled` turning false) is the list's own.
+/// A list whose ending dissolves into its outcome: when `settled` turns true
+/// — a clean-up has just gone through and the list now holds its outcome —
+/// the cards that were there dissolve through a liquid field and the outcome
+/// coalesces behind them, before its check badge presses down. Only that
+/// moment runs it: every other change of the list (and `settled` turning
+/// false) is the list's own.
 ///
 /// Without a GPU the same moment cross-fades; with reduce-motion on the
 /// outcome is simply there.
-pub(crate) fn ink_lift(
+pub(crate) fn settle_transition(
     settled: impl Fn() -> bool + 'static,
     content: impl IntoElement + 'static,
 ) -> impl IntoElement {
@@ -1047,7 +1284,7 @@ pub(crate) fn ink_lift(
     };
     let lift = shader_transition()
         .value(key)
-        .duration(Duration::from_secs_f32(motion(INK_LIFT_MS)() / 1000.0))
+        .duration(Duration::from_secs_f32(motion(SETTLE_MS)() / 1000.0))
         .uniform("dark", move || {
             UniformValue::from(if dark() { 1.0f32 } else { 0.0 })
         })
@@ -1057,7 +1294,7 @@ pub(crate) fn ink_lift(
         .min_w(px(0.0))
         .min_h(px(0.0))
         .child(content);
-    match Shader::compile(INK_LIFT) {
+    match Shader::compile(SETTLE_LIFT) {
         Ok(program) => lift.source(program),
         Err(err) => {
             eprintln!("dedupe: the ink-lift shader was refused: {err}");
@@ -1066,21 +1303,21 @@ pub(crate) fn ink_lift(
     }
 }
 
-/// How long a change of light and dark takes to soak through the window.
-const THEME_SOAK_MS: f32 = 520.0;
+/// How long a change of light and dark takes to wave across the window.
+const THEME_WAVE_MS: f32 = 520.0;
 
-/// The theme-soak program (see the file's notes).
-const THEME_SOAK: &str = include_str!("../../assets/shaders/theme_soak.wgsl");
+/// The theme wave program (see the file's notes).
+const THEME_WAVE: &str = include_str!("../../assets/shaders/theme_wave.wgsl");
 
-/// The whole window changing between light and dark through the paper: the
-/// new sheet soaks into the old one along its fibres. It takes no space;
-/// put it anywhere in the window. Without a GPU the change cross-fades;
-/// with reduce-motion on it is instant.
-pub(crate) fn theme_dissolve() -> impl IntoElement {
+/// The whole window changing between light and dark like a ripple through
+/// water: a soft refractive wave rolls diagonally across it, carrying the new
+/// appearance in its wake. It takes no space; put it anywhere in the window.
+/// Without a GPU the change cross-fades; with reduce-motion on it is instant.
+pub(crate) fn theme_wave() -> impl IntoElement {
     let soak = nsh_core::element::screen_transition()
         .value(|| TransitionKey::from(if dark() { 1.0 } else { 0.0 }))
-        .duration(Duration::from_secs_f32(motion(THEME_SOAK_MS)() / 1000.0));
-    match Shader::compile(THEME_SOAK) {
+        .duration(Duration::from_secs_f32(motion(THEME_WAVE_MS)() / 1000.0));
+    match Shader::compile(THEME_WAVE) {
         Ok(program) => soak.source(program),
         Err(err) => {
             eprintln!("dedupe: the theme-soak shader was refused: {err}");
@@ -1089,10 +1326,10 @@ pub(crate) fn theme_dissolve() -> impl IntoElement {
     }
 }
 
-/// The sheet that answers a drag of folders over the window: a paper with
-/// a dashed edge laid over the work, naming what a drop does. It fades with
-/// the drag (`shown`) and takes no pointer, so the drop lands on the window
-/// beneath it.
+/// The sheet that answers a drag of folders over the window: a floating
+/// frosted pane with a dashed accent edge laid over the work, naming what a
+/// drop does. It fades with the drag (`shown`) and takes no pointer, so the
+/// drop lands on the window beneath it.
 pub(crate) fn drop_sheet(shown: impl Fn() -> bool + Copy + 'static) -> View {
     view()
         .absolute()
@@ -1112,39 +1349,37 @@ pub(crate) fn drop_sheet(shown: impl Fn() -> bool + Copy + 'static) -> View {
                 .items_center()
                 .justify_center()
                 .gap(px(space::SM))
-                .bg(colors::CARD.opacity(0.94))
+                .bg(colors::FLOATING)
                 .rounded(px(radius::CARD))
                 .border(px(1.5))
                 .border_dashed()
-                .border_color(colors::MUTED)
-                .child(icon(icons::FOLDER, 28.0, colors::TEXT))
-                .child(panel_title("Drop to add folders"))
-                .child(caption("Each folder joins the scan list.")),
+                .border_color(colors::ACCENT)
+                .backdrop_blur(px(glass::FLOAT_BLUR))
+                .backdrop_saturate(glass::FLOAT_SATURATE)
+                .glass_effect(GlassEffect::Regular)
+                .glass_tint_color(Some(colors::GLASS_TINT))
+                .shadow(float_shadow())
+                .child(icon(icons::FOLDER, 36.0, colors::TEXT))
+                .child(section_title("Drop to add folders"))
+                .child(description("Each folder joins the scan list.")),
         )
 }
 
-/// An ensō: one brush stroke round an open circle, heavy where the brush
-/// lands and thinning to a dry tail before it closes. Authored as one filled
-/// outline, so it stays crisp at any size and takes the element's ink.
-const ENSO: &str = concat!(
-    "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\">",
-    "<path fill=\"currentColor\" d=\"",
-    include_str!("../../assets/enso.path"),
-    "\"/></svg>"
-);
+/// A glassy progress ring: a bright arc over a faint full ring, turned while
+/// a scan reads. Authored as an SVG stroked with `currentColor`.
+const SPINNER: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\" opacity=\"0.22\"/><path d=\"M21 12a9 9 0 0 0-9-9\"/></svg>";
 
-/// One turn of the brush while a scan reads: the ensō circles slowly in
-/// vermilion. With reduce-motion on it rests.
-const ENSO_TURN_MS: f32 = 2600.0;
+/// One turn of the ring while a scan reads: the arc circles slowly in the
+/// accent blue. With reduce-motion on it rests.
+const SPINNER_TURN_MS: f32 = 1400.0;
 
-/// The ensō turning, for work in progress: the scan card's mark. It is only
-/// ever shown turning, so an open circle always means "working".
+/// The progress ring turning, for work in progress: the scan card's mark.
 /// Decorative; the phase beside it says what is happening.
-pub(crate) fn turning_enso(side: f32) -> View {
+pub(crate) fn turning_ring(side: f32) -> View {
     let turn = nsh_core::element::motion();
     let _ = turn.play(
         MotionSpec::new(
-            KeyframeTiming::new(ENSO_TURN_MS)
+            KeyframeTiming::new(SPINNER_TURN_MS)
                 .easing(Easing::Linear)
                 .infinite(),
         )
@@ -1153,7 +1388,7 @@ pub(crate) fn turning_enso(side: f32) -> View {
     view()
         .flex_shrink_0()
         .accessibility_elements_hidden(true)
-        .child(icon(ENSO, side, colors::ACCENT))
+        .child(icon(SPINNER, side, colors::ACCENT))
         .bind_motion(&turn)
 }
 
@@ -1166,6 +1401,8 @@ pub(crate) fn turning_enso(side: f32) -> View {
 pub(crate) enum BadgeTone {
     /// A neutral fact on a pane-coloured tile: lifted to the card surface.
     Raised,
+    /// A readout laid over arbitrary media.
+    Overlay,
     /// The copy a group keeps.
     Keep,
     /// What sort of thing it is: the kind's dye.
@@ -1213,6 +1450,7 @@ impl Kind {
 pub(crate) fn badge(label: impl IntoReactive<SharedString>, tone: BadgeTone) -> View {
     let (fill, ink) = match tone {
         BadgeTone::Raised => (colors::CARD, colors::MUTED),
+        BadgeTone::Overlay => (colors::OVERLAY, colors::ON_OVERLAY),
         BadgeTone::Keep => (colors::KEEP_WASH, colors::KEEP_INK),
         BadgeTone::Kind(kind) => {
             let dye = kind.dye();
@@ -1230,120 +1468,119 @@ pub(crate) fn notice() -> View {
         .gap(px(space::XS))
         .p(px(space::MD))
         .bg(colors::PANE)
+        .border_1()
+        .border_color(colors::BORDER)
         .rounded(px(radius::CARD))
 }
 
 /// A failure that belongs in the list it happened in: a red edge and the
 /// error in its readable red.
 pub(crate) fn error_notice(message: impl IntoReactive<SharedString>) -> View {
-    card().p(px(space::MD)).border_color(colors::DANGER).child(
-        text(message)
-            .text_size(px(text::CAPTION))
-            .text_color(colors::DANGER_TEXT),
-    )
+    card()
+        .p(px(space::MD))
+        .border_color(colors::DANGER)
+        .glass_tint_color(Some(colors::GLASS_TINT))
+        .child(
+            text(message)
+                .text_size(px(text::CAPTION))
+                .text_color(colors::DANGER_TEXT),
+        )
 }
 
 // ---------------------------------------------------------------------------
 // Regions.
 // ---------------------------------------------------------------------------
 
-/// The window's ground, under every pane: kinari paper with its fibre grain.
-/// The grain is one layer behind everything; panes on the ground are
-/// transparent so it runs under them, and only a sheet (a card) covers it.
+/// The luminous backdrop program: slow pools of colour behind the glass.
+const LIQUID_BACKDROP: &str = include_str!("../../assets/shaders/liquid_backdrop.wgsl");
+
+/// The backdrop layer's test id: decorative, full-window, and clipped.
+pub(crate) const BACKDROP_TEST_ID: &str = "liquid-backdrop";
+
+/// The window's ground, under every pane: an ambient field of colour with a
+/// live liquid shader over it. Glass panes on the ground are translucent so
+/// the shifting colour runs under them and is refracted by them.
 pub(crate) fn ground() -> View {
-    view()
-        .bg(colors::BACKGROUND)
-        .font_family(faces::SANS)
-        .child(dynamic(|| paper_grain(dark())))
-}
-
-/// One grain texture, decoded once per appearance. The source is built once
-/// and cloned into every tile, so the tiles share one image (a fresh
-/// `ImageSrc::rgba` would be a new image each).
-type Grain = (f32, ImageSrc);
-
-/// Decode an embedded texture. It is built into the binary, so a failure
-/// means the repository's PNG is corrupt: draw no grain rather than fail.
-fn decode_grain(bytes: &[u8]) -> Grain {
-    let (w, h, pixels): (u32, u32, Arc<[u8]>) = ::image::load_from_memory(bytes).ok().map_or_else(
-        || (1, 1, Arc::from([0_u8, 0, 0, 0].as_slice())),
-        |decoded| {
-            let rgba = decoded.into_rgba8();
-            let (w, h) = rgba.dimensions();
-            (w, h, rgba.into_raw().into())
-        },
-    );
-    // The textures are square; a tile is laid out at the texture's own size.
-    (w.max(h) as f32, ImageSrc::rgba(w, h, pixels))
-}
-
-static GRAIN_LIGHT: LazyLock<Grain> =
-    LazyLock::new(|| decode_grain(include_bytes!("../../assets/textures/washi-light.png")));
-static GRAIN_DARK: LazyLock<Grain> =
-    LazyLock::new(|| decode_grain(include_bytes!("../../assets/textures/washi-dark.png")));
-
-/// How many grain tiles run across and down: enough to cover an 8K-wide
-/// window at 1024 pt tiles. The layer crops whatever the window leaves out.
-const GRAIN_COLS: usize = 8;
-const GRAIN_ROWS: usize = 5;
-
-/// The grain layer's test id: its tiles run past the window by design (the
-/// layer crops them), so layout checks leave them out.
-pub(crate) const GRAIN_TEST_ID: &str = "paper-grain";
-
-/// The kozo fibres and pulp clouds of washi, as an alpha layer the ground's
-/// colour shows through: brown fibres on light paper, pale ones on dark. Two
-/// textures because a fibre is darker than light paper and lighter than dark
-/// paper. Generated procedurally (tileable noise and tapered curves) and
-/// repeated at its own size from the top-left corner, so the fibres keep
-/// one scale whatever the window's size or shape.
-fn paper_grain(dark: bool) -> View {
-    let (tile, src) = if dark { &*GRAIN_DARK } else { &*GRAIN_LIGHT };
-    let tiles =
-        (0..GRAIN_COLS * GRAIN_ROWS).map(|_| image(src.clone()).size(px(*tile)).flex_shrink_0());
-    view()
-        .test_id(GRAIN_TEST_ID)
+    let base = view()
         .absolute()
         .top(px(0.0))
         .left(px(0.0))
         .w_full()
         .h_full()
-        .overflow_hidden()
+        .bg_linear_to_br()
+        .gradient_from(colors::BACKGROUND_A)
+        .gradient_via(colors::BACKGROUND_B)
+        .gradient_to(colors::BACKGROUND_C);
+    let program = Shader::compile(LIQUID_BACKDROP).ok();
+    let mut backdrop = shader()
+        .test_id(BACKDROP_TEST_ID)
+        .absolute()
+        .top(px(0.0))
+        .left(px(0.0))
+        .w_full()
+        .h_full()
+        .render_scale(0.5)
+        .uniform("dark", move || {
+            UniformValue::from(if dark() { 1.0f32 } else { 0.0 })
+        })
+        .paused(reduce_motion)
         .pointer_events(PointerEvents::None)
-        .accessibility_elements_hidden(true)
-        .child(
-            view()
-                .flex_row()
-                .flex_wrap()
-                .flex_shrink_0()
-                .w(px(*tile * GRAIN_COLS as f32))
-                .children(tiles),
-        )
+        .accessibility_elements_hidden(true);
+    if let Some(program) = program {
+        backdrop = backdrop.source(program);
+    }
+    view()
+        .relative()
+        .bg(colors::BACKGROUND)
+        .font_family(faces::SANS)
+        .child(base)
+        .child(backdrop)
 }
 
-/// A side pane on the ground (the folder pane, the settings nav): the same
-/// paper as the work, one rule at its trailing edge separating the two.
+/// A side pane on the ambient canvas (the folder pane, the settings nav): a
+/// floating frosted sheet of its own, curved at every corner.
 pub(crate) fn side_pane(width: f32) -> View {
     view()
         .flex_col()
         .w(px(width))
         .h_full()
         .flex_shrink_0()
-        .border_r_1()
+        .bg(colors::SIDEBAR)
+        .border_1()
         .border_color(colors::BORDER)
+        .rounded(px(radius::CARD))
+        .border_curve(BorderCurve::Continuous)
+        .backdrop_blur(px(glass::SHEET_BLUR))
+        .backdrop_saturate(glass::SHEET_SATURATE)
+        .glass_effect(GlassEffect::Regular)
+        .glass_tint_color(Some(colors::GLASS_TINT))
+        .shadow(rest_shadow())
+        .overflow_hidden()
 }
 
-/// The status line at the foot of the window, on the page's own paper.
+/// The status line at the foot of the window: a slim floating glass pill.
 pub(crate) fn status_strip() -> View {
     view()
         .flex_row()
         .items_center()
         .justify_between()
         .gap(px(space::LG))
-        .px(px(space::XXL))
+        .px(px(space::XL))
         .py(px(space::SM))
-        .border_t_1()
+        .min_h(px(44.0))
+        .mx(px(space::SM))
+        .mt(px(space::SM))
+        .mb(px(space::XS))
+        .flex_shrink_0()
+        .bg(colors::SIDEBAR)
+        .border_1()
         .border_color(colors::BORDER)
+        .rounded_full()
+        .backdrop_blur(px(glass::SHEET_BLUR))
+        .backdrop_saturate(glass::SHEET_SATURATE)
+        .glass_effect(GlassEffect::Regular)
+        .glass_tint_color(Some(colors::GLASS_TINT))
+        .shadow(control_shadow())
 }
 
 // ---------------------------------------------------------------------------
@@ -1379,7 +1616,7 @@ fn tile_surface() -> View {
     view()
         .p(px(space::SM))
         .bg(colors::PANE)
-        .rounded(px(radius::CARD))
+        .rounded(px(radius::CONTROL))
         .border_curve(BorderCurve::Continuous)
         .border_1()
         // Picking the keeper or ticking a copy changes only the edge: the
@@ -1404,7 +1641,7 @@ const TICK_BOX_RADIUS: f32 = 3.0;
 /// beside the box says the state, so the hue is never the only signal.
 /// `soak` runs the wash in as the decision is made (see [`soaked`]).
 pub(crate) fn tick(
-    label: &'static str,
+    file_name: String,
     decision: Decision,
     soak: bool,
     on_toggle: impl Fn() + 'static,
@@ -1418,9 +1655,10 @@ pub(crate) fn tick(
     };
     let soak = soak && active;
     let control = checkbox()
-        // The word beside the box is the control's name; without it a
-        // screen reader reads the drawn mark too ("✓ Delete").
-        .accessibility_label(label)
+        // The checkbox is the delete choice, so its name and visible word
+        // agree: checked means this copy goes, unticked means it stays. The
+        // accessible name names the file the way the row does.
+        .accessibility_label(format!("Delete {file_name}"))
         .checked(active)
         .disabled(keep)
         .on_change(move |_: &bool| on_toggle())
@@ -1436,9 +1674,16 @@ pub(crate) fn tick(
     let control = control
         .border_1()
         .border_color(if active { fill } else { colors::CONTROL_BORDER })
+        .rounded_full()
         .transition_colors()
         .duration(motion(timing::FAST))
-        .hover(move |s| if active { s } else { s.bg(colors::PANE) })
+        .hover(move |s| {
+            if active {
+                s.brightness(0.96)
+            } else {
+                s.bg(colors::PANE)
+            }
+        })
         .active(|s| s.opacity(0.9))
         .focus_visible(focus_ring)
         .indicator_style(move |s| {
@@ -1452,17 +1697,13 @@ pub(crate) fn tick(
                 .border_color(mark)
                 .checked(move |s| s.bg(mark).border_color(mark))
         })
-        .indicator(
-            text(if active { "✓" } else { "" })
-                // Below the caption step on purpose: the glyph sits in a 12 pt
-                // box, so the token size would overflow the control it marks.
-                // It still scales with the user's text size.
-                .text_size(px(9.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(colors::CARD),
-        )
+        .indicator(if active {
+            view().child(icon(icons::CHECK, 9.0, colors::ON_SELECT))
+        } else {
+            view()
+        })
         .child(
-            text(label)
+            text("Delete")
                 .text_size(px(text::CAPTION))
                 .font_weight(FontWeight::MEDIUM)
                 .text_color(ink),
@@ -1475,14 +1716,14 @@ pub(crate) fn tick(
 }
 
 /// How a decision's wash arrives: it runs in from the tag's leading edge, the
-/// way dye wicks along paper, in the brush's out-expo.
+/// way dye spreads through glass, in the same out-expo.
 fn soak_in() -> MotionSpec {
-    MotionSpec::new(KeyframeTiming::new(timing::BASE).easing(BRUSH))
+    MotionSpec::new(KeyframeTiming::new(timing::BASE).easing(EXPO_OUT))
         .values(MotionChannel::ScaleX, [0.0, 1.0])
         .values(MotionChannel::Opacity, [0.4, 1.0])
 }
 
-/// `content` on a wash of `fill` that soaks in as it mounts: a decision just
+/// `content` on a wash of `fill` that sweeps in as it mounts: a decision just
 /// made. Only the wash moves; the words are there at once, so the state is
 /// readable before the motion ends, and reduce-motion lands it whole.
 fn soaked(fill: AdaptiveColor, content: impl IntoElement) -> View {
@@ -1505,7 +1746,7 @@ fn soaked(fill: AdaptiveColor, content: impl IntoElement) -> View {
         .child(content)
 }
 
-/// The keeper's "Keeping" badge. `soak` runs its matcha wash in, for the
+/// The keeper's "Keeping" badge. `soak` runs its green wash in, for the
 /// copy that has just been made the keeper.
 pub(crate) fn keeper_badge(soak: bool) -> View {
     if soak {
@@ -1771,7 +2012,7 @@ pub(crate) fn disclosure(
         .items_center()
         .gap(px(space::SM))
         .p(px(space::SM))
-        .rounded(px(radius::INSET))
+        .rounded(px(radius::CONTROL))
         .transition_colors()
         .duration(motion(timing::FAST))
         .hover(|s| s.bg(colors::PANE))
@@ -1820,6 +2061,8 @@ fn segment_track() -> View {
         .gap(px(space::XXS))
         .p(px(space::XXS))
         .bg(colors::INSET)
+        .border_1()
+        .border_color(colors::HAIRLINE)
         .rounded(px(radius::CONTROL))
 }
 
@@ -1988,7 +2231,7 @@ pub(crate) fn number_field(
     range: (f64, f64),
     width: f32,
 ) -> View {
-    view().w(px(width)).child(
+    view().w(px(width)).focus_within(focus_ring).child(
         number_input()
             .value(value)
             .min(range.0)
@@ -2002,16 +2245,20 @@ pub(crate) fn number_field(
                     .text_color(colors::TEXT)
                     .tabular_nums()
             })
-            .decrement_button(text("−").text_color(colors::MUTED))
-            .increment_button(text("+").text_color(colors::MUTED))
+            .decrement_button(icon(icons::MINUS, size::ICON_SMALL, colors::MUTED))
+            .increment_button(icon(icons::PLUS, size::ICON_SMALL, colors::MUTED))
             .decrement_button_style(|s| s.w(px(size::COMPACT)).items_center().justify_center())
             .increment_button_style(|s| s.w(px(size::COMPACT)).items_center().justify_center())
             .flex_row()
             .h(px(size::CONTROL))
-            .bg(colors::CARD)
+            .bg(colors::FIELD)
             .border_1()
             .border_color(colors::CONTROL_BORDER)
             .rounded(px(radius::CONTROL))
+            .backdrop_blur(px(glass::CONTROL_BLUR))
+            .backdrop_saturate(glass::CONTROL_SATURATE)
+            .glass_effect(GlassEffect::Regular)
+            .glass_tint_color(Some(colors::GLASS_TINT))
             .overflow_hidden(),
     )
 }
@@ -2042,7 +2289,12 @@ pub(crate) fn side_tabs<T: Copy + PartialEq + 'static>(
         .w_full()
         .gap(px(space::XXS))
         .indicator_class("inset-x-0")
-        .indicator_style(|s| s.rounded(px(radius::CONTROL)).bg(colors::ELEVATED));
+        .indicator_style(|s| {
+            s.rounded(px(radius::CONTROL))
+                .bg(colors::ELEVATED)
+                .border_1()
+                .border_color(colors::BORDER)
+        });
     for &(label, which) in items {
         let active = which == current;
         list = list.child(
@@ -2078,9 +2330,9 @@ const RAIL_SLOT: f32 = 36.0;
 pub(crate) const RAIL_PAD: f32 = space::MD;
 pub(crate) const RAIL_GAP: f32 = space::SM;
 
-/// One slot of the icon rail: the active view's slot is a neutral pill; the
-/// vermilion stroke beside it is the rail's [`rail_marker`]. The rail is
-/// icons only, so the pointer gets the name too, not just the screen reader.
+/// One slot of the icon rail: the active view's slot is a blue glass pill; the
+/// glowing stroke beside it is the rail's [`rail_marker`]. The rail is icons
+/// only, so the pointer gets the name too, not just the screen reader.
 pub(crate) fn rail_button(
     markup: &'static str,
     label: &'static str,
@@ -2098,22 +2350,40 @@ pub(crate) fn rail_button(
             .h(px(RAIL_SLOT))
             .rounded(px(radius::CONTROL))
             .bg(if active {
-                colors::ELEVATED
+                colors::PRIMARY_TOP
             } else {
-                colors::BACKGROUND
+                colors::PANE
             })
+            .border_1()
+            .border_color(if active {
+                colors::PRIMARY_BOTTOM
+            } else {
+                colors::BORDER
+            })
+            .backdrop_blur(px(glass::CONTROL_BLUR))
+            .backdrop_saturate(glass::CONTROL_SATURATE)
+            .glass_effect(if active {
+                GlassEffect::Regular.interactive()
+            } else {
+                GlassEffect::Clear.interactive()
+            })
+            .glass_tint_color(Some(colors::GLASS_TINT))
             .transition_colors()
             .duration(motion(timing::BASE))
             .ease_out()
-            .hover(move |s| if active { s } else { s.bg(colors::PANE) })
-            .active(|s| s.bg(colors::ELEVATED).scale(0.95))
+            .hover(move |s| if active { s } else { s.bg(colors::ELEVATED) })
+            .active(|s| s.scale(0.94))
             .focus_visible(focus_ring)
             .disabled_style(|s| s.opacity(0.45))
             .hit_slop(EdgeInsets::all(px(size::HIT_SLOP)))
             .child(icon(
                 markup,
                 size::ICON_LARGE,
-                if active { colors::TEXT } else { colors::MUTED },
+                if active {
+                    colors::ON_ACCENT
+                } else {
+                    colors::MUTED
+                },
             )),
     )
 }
@@ -2123,8 +2393,8 @@ fn rail_stroke_y(slot: usize) -> f32 {
     RAIL_PAD + slot as f32 * (RAIL_SLOT + RAIL_GAP) + (RAIL_SLOT - space::LG) / 2.0
 }
 
-/// The rail's mark for the active page: a short vermilion stroke — the
-/// running head's — at the rail's edge beside the active slot. It is drawn
+/// The rail's mark for the active page: a short luminous blue capsule — kin
+/// to the title's — at the rail's edge beside the active slot. It is drawn
 /// down when the rail first appears; [`move_rail_marker`] carries it to
 /// another slot. `travel` holds its place, created where the rail is built
 /// and kept across the rail's rebuilds. Decorative.
@@ -2132,7 +2402,7 @@ pub(crate) fn rail_marker(travel: Motion, slot: usize) -> View {
     travel
         .value(MotionChannel::TranslateY)
         .set(rail_stroke_y(slot));
-    let stroke = nsh_core::element::motion().entering(brush_stroke());
+    let stroke = nsh_core::element::motion().entering(head_draw());
     view()
         .absolute()
         .top(px(0.0))
@@ -2141,19 +2411,21 @@ pub(crate) fn rail_marker(travel: Motion, slot: usize) -> View {
         .bind_motion(&travel)
         .child(
             view()
-                .w(px(2.0))
+                .w(px(3.0))
                 .h(px(space::LG))
+                .rounded_full()
                 .bg(colors::ACCENT)
+                .shadow(accent_glow())
                 .bind_motion(&stroke),
         )
 }
 
-/// The stroke leaves one slot for another as a brush dragged down the
-/// paper: it travels with the brush's out-expo, drawn out long mid-way and
-/// gathered again as it lands. With reduce-motion on it is simply there.
+/// The marker leaves one slot for another: it travels with the same
+/// out-expo, stretched long mid-way and gathered again as it lands. With
+/// reduce-motion on it is simply there.
 pub(crate) fn move_rail_marker(travel: Motion, from: usize, to: usize) {
     let _ = travel.play(
-        MotionSpec::new(KeyframeTiming::new(STROKE_MS).easing(BRUSH))
+        MotionSpec::new(KeyframeTiming::new(STROKE_MS).easing(EXPO_OUT))
             .values(
                 MotionChannel::TranslateY,
                 [rail_stroke_y(from), rail_stroke_y(to)],
@@ -2225,13 +2497,19 @@ pub(crate) fn list_row(emphasis: RowEmphasis) -> View {
         .py(px(space::XS + space::XXS))
         .rounded(px(radius::CONTROL))
         .bg(if marked {
-            colors::PANE
+            colors::ELEVATED
+        } else {
+            colors::SIDEBAR
+        })
+        .border_1()
+        .border_color(if marked {
+            colors::BORDER
         } else {
             colors::SIDEBAR
         })
         .transition_colors()
         .duration(motion(timing::FAST))
-        .hover(|s| s.bg(colors::PANE))
+        .hover(|s| s.bg(colors::PANE).border_color(colors::BORDER))
 }
 
 /// A small icon action inside a [`list_row`]; `ink` is the glyph's, so a
@@ -2311,9 +2589,9 @@ const PROGRESS_H: f32 = 6.0;
 const SWEEP_MS: f32 = 1500.0;
 
 /// A scan's progress: a determinate bar glides between ticks instead of
-/// stepping; an indeterminate one carries a short stroke of ink across the
-/// groove, again and again, easing in and out as a brush does. With
-/// reduce-motion on the stroke rests as a faint full line.
+/// stepping; an indeterminate one carries a short luminous stroke across the
+/// groove, again and again, easing in and out. With reduce-motion on the
+/// stroke rests as a faint full line.
 pub(crate) fn progress_bar(fraction: f32, determinate: bool) -> View {
     let bar = progress()
         .value(fraction * 100.0)
@@ -2403,14 +2681,20 @@ pub(crate) fn alert_dialog(
     actions: View,
     on_cancel: fn(),
 ) -> View {
-    // The one surface here that floats above the page, so the one that
-    // casts a shadow.
+    // A floating surface above the page: the denser tint and the deeper
+    // floating shadow.
     let panel = card()
         .w(px(DIALOG_W))
         .flex_shrink_0()
         .gap(px(space::LG))
         .p(px(space::XL))
-        .shadow_md()
+        .bg(colors::FLOATING)
+        .border_color(colors::CONTROL_BORDER)
+        .backdrop_blur(px(glass::FLOAT_BLUR))
+        .backdrop_saturate(glass::FLOAT_SATURATE)
+        .glass_effect(GlassEffect::Regular)
+        .glass_tint_color(Some(colors::GLASS_TINT))
+        .shadow(float_shadow())
         .child(
             view()
                 .flex_col()
@@ -2422,6 +2706,12 @@ pub(crate) fn alert_dialog(
         .child(divider())
         .child(actions.flex_row().justify_end().gap(px(space::SM)));
     let scrim = fading_in();
+    let rise = nsh_core::element::motion().entering(
+        MotionSpec::new(KeyframeTiming::new(timing::SLOW).easing(EXPO_OUT))
+            .values(MotionChannel::Opacity, [0.0, 1.0, 1.0])
+            .values(MotionChannel::TranslateY, [space::MD, 0.0, 0.0])
+            .values(MotionChannel::Scale, [0.95, 1.015, 1.0]),
+    );
     view()
         .child(
             overlay()
@@ -2432,6 +2722,7 @@ pub(crate) fn alert_dialog(
         )
         .child(
             dialog()
+                .animation(ModalAnimation::Fade)
                 .role(AccessibilityRole::AlertDialog)
                 .label(title)
                 .on_cancel(on_cancel)
@@ -2444,16 +2735,17 @@ pub(crate) fn alert_dialog(
                         .items_center()
                         .justify_center()
                         .p(px(space::XL))
-                        .child(panel),
+                        .child(panel.bind_motion(&rise)),
                 ),
         )
 }
 
 /// A view that takes the whole window for a while (the compare view): nsh's
 /// dialog layer, so the focus moves in, Escape arrives as `on_cancel` and
-/// screen readers hear a dialog named `label`; the paper is the window's own
-/// ground, so it reads as another page, not as a box on top. It fades in
-/// and out in place: a whole page sliding up would carry the work with it.
+/// screen readers hear a dialog named `label`; the window's own ambient
+/// ground is the sheet, so it reads as another page, not as a box on top. It
+/// fades in and out in place: a whole page sliding up would carry the work
+/// with it.
 pub(crate) fn window_sheet(
     label: &'static str,
     on_cancel: fn(),
@@ -2508,11 +2800,16 @@ pub(crate) const SELECT_W: f32 = 240.0;
 fn popup_surface(s: StyleRefinement) -> StyleRefinement {
     s.min_w(px(SELECT_W))
         .p(px(space::XS))
-        .bg(colors::CARD)
+        .bg(colors::FLOATING)
         .border_1()
         .border_color(colors::BORDER)
         .rounded(px(radius::CARD))
-        .shadow_md()
+        .border_curve(BorderCurve::Continuous)
+        .backdrop_blur(px(glass::FLOAT_BLUR))
+        .backdrop_saturate(glass::FLOAT_SATURATE)
+        .glass_effect(GlassEffect::Regular)
+        .glass_tint_color(Some(colors::GLASS_TINT))
+        .shadow(float_shadow())
 }
 
 /// A row of a popup list, inset concentrically inside the popup.
@@ -2536,14 +2833,20 @@ pub(crate) fn dropdown_trigger(
         .gap(px(space::SM))
         .h(px(size::CONTROL))
         .px(px(space::MD))
-        .bg(colors::CARD)
+        .bg(colors::FIELD)
         .border_1()
         .border_color(colors::CONTROL_BORDER)
         .rounded(px(radius::CONTROL))
+        .backdrop_blur(px(glass::CONTROL_BLUR))
+        .backdrop_saturate(glass::CONTROL_SATURATE)
+        .glass_effect(GlassEffect::Regular.interactive())
+        .glass_tint_color(Some(colors::GLASS_TINT))
         .transition_colors()
         .duration(motion(timing::BASE))
         .ease_out()
-        .hover(|s| s.bg(colors::PANE))
+        .hover(|s| s.bg(colors::ELEVATED))
+        .active(|s| s.opacity(0.95).scale(0.98))
+        .focus_visible(focus_ring)
         .child(icon(markup, size::ICON_SMALL, colors::MUTED))
         .child(
             text(label)
@@ -2557,20 +2860,28 @@ pub(crate) fn dropdown_trigger(
 /// The widest a tooltip grows before it wraps: about 50 characters.
 const TOOLTIP_MAX_W: f32 = 320.0;
 
-/// An info bubble for `.tooltip(..)`: ink in light theme, light in dark
-/// theme, so it reads over any surface. The trigger's own label speaks for
-/// screen readers; this hint is for the pointer.
+/// An info bubble for `.tooltip(..)`: the same floating frosted glass as
+/// popups and dialogs, with reading ink in both appearances. The trigger's
+/// own label speaks for screen readers; this hint is for the pointer.
 pub(crate) fn hint(label: impl IntoReactive<SharedString>) -> impl IntoTooltip {
     tooltip()
         .rounded(px(radius::CONTROL))
-        .px(px(space::SM))
-        .py(px(space::XS))
+        .border_curve(BorderCurve::Continuous)
+        .border_1()
+        .border_color(colors::CONTROL_BORDER)
+        .px(px(space::MD))
+        .py(px(space::XS + space::XXS))
         .max_w(px(TOOLTIP_MAX_W))
-        .bg(colors::TEXT)
+        .bg(colors::FLOATING)
+        .backdrop_blur(px(glass::FLOAT_BLUR))
+        .backdrop_saturate(glass::FLOAT_SATURATE)
+        .glass_effect(GlassEffect::Regular)
+        .glass_tint_color(Some(colors::GLASS_TINT))
+        .shadow(control_shadow())
         .child(
             text(label)
                 .text_size(px(text::CAPTION))
-                .text_color(colors::BACKGROUND),
+                .text_color(colors::TEXT),
         )
 }
 

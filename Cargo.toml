@@ -63,7 +63,7 @@ thiserror = "2.0.21"
 # nsh runs on the OS's own backend, so the platform crate is picked per
 # target. `default-features = false` drops the embedded JS runtime (`js`):
 # this app is Rust-only. `shader` keeps the GPU shader views (wgpu): the
-# results list lifts its ink off the paper through one when a clean-up ends.
+# results list dissolves through a liquid field when a clean-up ends.
 # Linux and Windows need `webp` on top: nsh 0.9 moved WebP decoding out of
 # their `default-features = false` builds, so previews of WebP images would
 # not decode without it. Windows also needs `media`: nsh 0.6 moved Media
